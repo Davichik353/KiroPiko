@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,6 +54,9 @@ import com.coucou.android.mochi.outfit.Ctx2D
 import com.coucou.android.mochi.outfit.Outfit
 import com.coucou.android.mochi.outfit.Wardrobe
 import com.coucou.android.mochi.outfit.drawIconMochi
+import com.coucou.android.mochi.skin.Skin
+import com.coucou.android.mochi.skin.SkinCatalog
+import com.coucou.android.mochi.skin.drawSkinIcon
 import java.time.LocalDate
 
 /** The name of a wardrobe value, in the app's words. */
@@ -70,6 +74,15 @@ fun outfitLabelRes(id: String): Int = when (id) {
     "witchHat" -> R.string.outfit_witchHat
     "pumpkin" -> R.string.outfit_pumpkin
     "santaHat" -> R.string.outfit_santaHat
+    "headlamp" -> R.string.outfit_headlamp
+    "hardHat" -> R.string.outfit_hardHat
+    "monocle" -> R.string.outfit_monocle
+    "knightHelm" -> R.string.outfit_knightHelm
+    "deerstalker" -> R.string.outfit_deerstalker
+    "captainHat" -> R.string.outfit_captainHat
+    "headset" -> R.string.outfit_headset
+    "aviator" -> R.string.outfit_aviator
+    "gardenHat" -> R.string.outfit_gardenHat
     else -> R.string.outfit_bunnyEars
 }
 
@@ -81,6 +94,24 @@ fun OutfitIcon(outfit: Outfit, size: Dp, modifier: Modifier = Modifier) {
         with(com.coucou.android.mochi.KiroPainter) { drawKiro(engine, 0.0) }
     }
 }
+
+/** A little Mochi wearing a skin (the PC's `drawSkinIcon`: the same picture, drawn from the skin's file). */
+@Composable
+internal fun SkinIcon(skin: Skin, size: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) {
+        drawIntoCanvas { c ->
+            c.save()
+            val k = this.size.width / 40f
+            c.scale(k, k)
+            drawSkinIcon(Ctx2D(ComposeGfx(c, Rect(0f, 0f, 40f, 40f))), 40.0, skin)
+            c.restore()
+        }
+    }
+}
+
+/** The name shown for a wardrobe value: a skin's own, else the app's translated word for the outfit. */
+@Composable
+private fun selectionLabel(id: String): String = Wardrobe.skinLabel(id) ?: stringResource(outfitLabelRes(id))
 
 /** "None": a crossed-out circle, like the PC's. */
 @Composable
@@ -103,6 +134,14 @@ private fun NoOutfitIcon(size: Dp) {
 fun WardrobeScreen(model: AppModel, onBack: () -> Unit) {
     val t = tokens()
     val s = model.settings
+    val clock = remember { { SystemClock.elapsedRealtimeNanos() / 1e6 } }
+    val preview = remember { MochiEngine(clock) }
+    val worn = model.wear()
+    val first = remember { androidx.compose.runtime.mutableStateOf(true) }
+    LaunchedEffect(worn.outfit, worn.skin?.id) {
+        preview.setWorn(worn.outfit, worn.skin, animated = !first.value)
+        first.value = false
+    }
     val following = s.outfit == Wardrobe.FOLLOW
     val today = LocalDate.now()
     val seasonal = Wardrobe.seasonal(today)
@@ -120,11 +159,11 @@ fun WardrobeScreen(model: AppModel, onBack: () -> Unit) {
                 )
             }
         }
-        items(Wardrobe.SELECTIONS.chunked(3)) { row ->
+        items(Wardrobe.allSelections().chunked(3)) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Gap), modifier = Modifier.fillMaxWidth()) {
                 for (id in row) {
                     val chosen = !following && s.outfit == id
-                    val label = stringResource(outfitLabelRes(id))
+                    val label = selectionLabel(id)
                     Box(Modifier.weight(1f)) {
                         OutfitCell(label, chosen, onClick = { model.updateSettings(s.copy(outfit = id)) }) {
                             when (id) {
@@ -136,7 +175,7 @@ fun WardrobeScreen(model: AppModel, onBack: () -> Unit) {
                                         style = TypeScale.LABEL.style(androidx.compose.ui.graphics.Color.White), maxLines = 1,
                                     )
                                 }
-                                else -> OutfitIcon(Wardrobe.outfitOf(id), 56.dp)
+                                else -> SkinCatalog.skinFor(id)?.let { SkinIcon(it, 56.dp) } ?: OutfitIcon(Wardrobe.outfitOf(id), 56.dp)
                             }
                         }
                     }
@@ -155,7 +194,7 @@ private fun OutfitCell(label: String, chosen: Boolean, onClick: () -> Unit, icon
     val shape = RoundedCornerShape(Radii.PANEL.dp)
     val selectedText = stringResource(R.string.wardrobe_selected)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(t.panel.c()).border(if (chosen) 2.dp else 1.dp, if (chosen) t.text.c() else t.line.c(), shape)
+        Modifier.fillMaxWidth().heightIn(min = Spacing.MIN_TOUCH.dp).clip(shape).background(t.panel.c()).border(if (chosen) 2.dp else 1.dp, if (chosen) t.text.c() else t.line.c(), shape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { selected = chosen; contentDescription = if (chosen) "$label, $selectedText" else label }
             .padding(vertical = 12.dp, horizontal = 4.dp),

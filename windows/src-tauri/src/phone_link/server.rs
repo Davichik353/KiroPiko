@@ -74,6 +74,10 @@ pub trait Features: Send + Sync {
     fn usage(&self) -> bool {
         false
     }
+    /// Last week's recap (counts only: minutes, sessions, files, lines, commands, permissions, the busiest agent).
+    fn recap(&self) -> bool {
+        false
+    }
     /// The relay is switched on (the phone then follows an access key rotation).
     fn relay(&self) -> bool {
         false
@@ -81,6 +85,14 @@ pub trait Features: Send + Sync {
     /// The services the user allowed for the phone (their ids); empty: none.
     fn services(&self) -> Vec<String> {
         Vec::new()
+    }
+    /// Starting a Claude Code session from the phone, in one of the island's projects.
+    fn launch(&self) -> bool {
+        false
+    }
+    /// Searching the Memory of this computer from the phone: the user allowed it and Memory is on.
+    fn memory(&self) -> bool {
+        false
     }
 }
 
@@ -281,8 +293,11 @@ where
     let prefs = asked("prefs");
     let diffs = asked("diffs") && shared.features.diffs();
     let usage = asked("usage") && shared.features.usage();
+    let recap = asked("recap") && shared.features.recap();
     let relay = asked("relay") && shared.features.relay();
     let services: Vec<String> = if asked("services") { shared.features.services() } else { Vec::new() };
+    let launch = asked("launch") && shared.features.launch();
+    let memory = asked("memory") && shared.features.memory();
     let mut offered: Vec<&str> = Vec::new();
     if chat.is_some() {
         offered.push("chat");
@@ -302,18 +317,31 @@ where
     if usage {
         offered.push("usage");
     }
+    if recap {
+        offered.push("recap");
+    }
     if relay {
         offered.push("relay");
     }
     if !services.is_empty() {
         offered.push("services");
     }
+    if launch {
+        offered.push("launch");
+    }
+    // The phone shows its agent picker only when told so; which agents is in the `projects` line.
+    if launch && asked("launchAgents") {
+        offered.push("launchAgents");
+    }
+    if memory {
+        offered.push("memory");
+    }
     let mut welcome = json!({ "type": "welcome", "v": PROTOCOL, "desktop": shared.name, "os": std::env::consts::OS });
     if !offered.is_empty() {
         welcome["caps"] = json!(offered);
     }
     let _ = say(welcome).await;
-    let (id, evicted) = shared.hub.subscribe_with(tx.clone(), (shared.clock)(), crate::phone_link::hub::Caps { details, answers, prefs, diffs, usage, relay, services });
+    let (id, evicted) = shared.hub.subscribe_with(tx.clone(), (shared.clock)(), crate::phone_link::hub::Caps { details, answers, prefs, diffs, usage, recap, relay, services, launch, memory });
 
     // 2. the conversation
     loop {
@@ -356,6 +384,25 @@ where
                 if let (false, true, Some(file)) = (pill.is_empty(), pill.len() <= 64, msg["fileId"].as_u64()) {
                     shared.hub.request_diff(id, pill, file, (shared.clock)());
                 }
+            }
+            Some("launch") if launch => {
+                // A new Claude Code session in one of the projects this computer listed. The switch is read again for
+                // every message; the hub checks the rest and always answers (hub.rs).
+                let field = |k: &str| msg[k].as_str().unwrap_or("").to_string();
+                // `agent` is optional (an older phone sends none: Claude Code). Present but not a string, it is not an
+                // agent: the empty string stands for it and the hub refuses it.
+                let agent: Option<&str> = match &msg["agent"] {
+                    serde_json::Value::Null => None,
+                    v => Some(v.as_str().unwrap_or("")),
+                };
+                shared.hub.launch(id, &field("id"), &field("project"), &field("prompt"), agent, shared.features.launch(), (shared.clock)());
+            }
+            Some("memorySearch") if memory => {
+                // A search in the Memory of this computer. The switch is read again for every message; the hub checks the
+                // rest and always answers (hub.rs). The search starts a program, so it runs off this task.
+                let (hub, features, clock) = (shared.hub.clone(), shared.features.clone(), shared.clock);
+                let (rid, query) = (msg["id"].as_str().unwrap_or("").to_string(), msg["query"].as_str().unwrap_or("").to_string());
+                tokio::task::spawn_blocking(move || hub.memory_search(id, &rid, &query, features.memory(), clock()));
             }
             Some("bye") => break,
             Some(t) if t.starts_with("chat") => {

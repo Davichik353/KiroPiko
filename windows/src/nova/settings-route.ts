@@ -1,8 +1,15 @@
-import { Bridge, IS_TAURI, emitToWindow } from "../core/bridge";
+import { Bridge, IS_TAURI } from "../core/bridge";
+
+// The capsule still uses the original section names. The hub groups related settings.
+const sections: Record<string, string> = {
+  accounts: "agents", capsule: "general", models: "chat", limits: "chat", support: "general",
+};
 
 export async function openSettingsSection(id: string) {
-  if (!IS_TAURI) { window.location.assign(`/settings.html#${id}`); return; }
-  try { localStorage.setItem("kiropiko.settings.target", JSON.stringify({ id, at: Date.now() })); } catch { /* event also targets an open window */ }
-  await Bridge.openSettingsWindow();
-  await emitToWindow("settings", "navigate-settings", id);
+  const page = sections[id] ?? id;
+  if (!IS_TAURI) {
+    window.location.assign(`/settings.html#${encodeURIComponent(page)}`);
+    return;
+  }
+  await Bridge.openSettingsWindow(page);
 }

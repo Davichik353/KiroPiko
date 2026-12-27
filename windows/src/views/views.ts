@@ -12,7 +12,7 @@ import { washRGBA, type IslandViewName, type Wash } from "../core/layout";
 import { createMiniBot, pruneMiniBots } from "../mochi/minibots";
 import { buildPrompt } from "./chat";
 import { buildChoose, buildUpload, buildUploading } from "./upload";
-import { buildMail } from "./mail";
+import { buildMail } from "./send-mail";
 import { renderIntegrationCard, type IntegrationCardHooks } from "./integrations";
 import { highlightRow, listRows, openRow } from "./github";
 import { pillDefinition, sessionSubtitle } from "../core/pills";
@@ -29,8 +29,17 @@ import { buildMusic } from "../nova/music/view";
 import { buildHistory } from "../nova/history/view";
 import { buildConnections } from "../nova/connections";
 import { buildOnboarding } from "../nova/onboarding";
+import { buildUpdate } from "./update";
+import { buildWhatsNew } from "./whatsnew";
+import { buildLaunch } from "./launch";
 import { buildSpotifyCard, buildSpotifyPill, type SpotifyPillHost } from "./spotify";
 import { SPOTIFY_ID } from "../core/spotify";
+import { buildWhatsAppCard } from "./whatsapp";
+import { WHATSAPP_ID } from "../core/whatsapp";
+import { MAIL_ID } from "../core/mail";
+import { buildMailCard } from "./mail";
+import { buildYandexMusicCard, buildYandexMusicPill, type YandexMusicPillHost } from "./yandex-music";
+import { YANDEX_MUSIC_ID } from "../core/yandex-music";
 import type { Outfit, OutfitSelection } from "../mochi/wardrobe";
 import { language, t, tl, type Msg } from "../i18n/i18n";
 import type { ViewCommand } from "../island/shortcuts";
@@ -63,6 +72,12 @@ export interface ViewActions {
   chooseOutfit(selection: OutfitSelection): void;
   /** Wardrobe hover: shows an outfit on Mochi without keeping it; null ends it. */
   previewOutfit(outfit: Outfit | null): void;
+  /** The island takes the keyboard (a text field in a card) or gives it back. */
+  keyboard(on: boolean): void;
+  /** Something is being typed in a card: the island stays open until it is sent or cleared. */
+  holdOpen(on: boolean): void;
+  /** A Claude Code session was started from the launch card: Mochi is pleased, the island folds. */
+  launched(): void;
 }
 
 export interface ViewHost {
@@ -118,6 +133,7 @@ function stack(padLeft: number, padRight: number, ...children: Node[]): HTMLElem
 
 export function buildHeader(actions: ViewActions): ViewHost {
   const tabQuick = h("button", { class: "tab", title: ul("Поиск, фокус и напоминания · Ctrl+Shift+K"), "aria-label": ul("Быстрые действия"), text: "⌕", onclick: () => go("quick") });
+  const tabLaunch = h("button", { class: "tab", title: tl("New Claude Code session"), onclick: () => go("launch") }, svg(ICONS.terminal, 13));
   const tabHome = h("button", { class: "tab", title: tl("Overview"), onclick: () => go("overview") }, svg(ICONS.house, 13));
   const tabChat = h("button", { class: "tab", title: tl("Ask"), onclick: () => go("prompt") }, svg(ICONS.bubble, 13));
   const tabDrop = h("button", { class: "tab", title: tl("Drop"), onclick: () => go("upload") }, svg(ICONS.plus, 13));
@@ -126,8 +142,11 @@ export function buildHeader(actions: ViewActions): ViewHost {
   const tabTools = h("button", { class: "tab nova-tab", title: ul("Vision, Voice и интеграции"), "aria-label": ul("Инструменты KiroPiko"), onclick: () => go("nova-tools"), text: "✦" });
   const tabMusic = h("button", { class: "tab", title: "Музыка", "aria-label": "Музыка", onclick: () => go("music") }, svg(ICONS.musicNote, 13));
 
-  const gearBtn = h("button", { title: tl("Settings"), onclick: () => go("settings") }, svg(ICONS.gear, 14));
-  const soundBtn = h("button", { title: tl("Mute"), onclick: () => actions.toggleSound() }, svg(ICONS.speakerOn, 14));
+  const gearBtn = h("button", { title: tl("Settings"), onclick: () => go("settings") }, svg(ICONS.gearLine, 18, { stroke: 1.6 }));
+  const soundBtn = h("button", { title: tl("Mute"), onclick: () => actions.toggleSound() }, svg(ICONS.speakerLine, 18, { stroke: 1.6 }));
+  // Folds back to the compact island now, without waiting for the timer (the
+  // Mac's ✕). A card waiting for an answer keeps the island open: no ✕ then.
+  const closeBtn = h("button", { class: "close", title: tl("Close"), onclick: () => actions.collapse() }, svg(ICONS.xmark, 17));
   // Plan usage pills (off by default): before the gear, Claude first, as on the Mac.
   const claudePill = buildPlanPill(false);
   const codexPill = buildPlanPill(true);
@@ -142,7 +161,7 @@ export function buildHeader(actions: ViewActions): ViewHost {
   const el = h(
     "div",
     { id: "header" },
-    h("div", { class: "tabs" }, h("span", { class: "nova-wordmark", text: "KiroPiko" }), tabDev, tabHome, tabQuick, tabMusic, tabTools),
+    h("div", { class: "tabs" }, h("span", { class: "nova-wordmark", text: "KiroPiko" }), tabDev, tabHome, tabLaunch, tabQuick, tabMusic, tabTools),
     h("div", { class: "header-actions" }, planPills, gearBtn, soundBtn),
   );
   const headerActions = el.lastElementChild as HTMLElement;
@@ -163,11 +182,13 @@ export function buildHeader(actions: ViewActions): ViewHost {
       const musicVisible = State.novaMusicPlaying || State.spotifyPlaying || (State.mode === "expanded" && v === "music");
       tabMusic.hidden = !musicVisible;
       tabMusic.style.display = musicVisible ? "" : "none";
+      tabLaunch.classList.toggle("on", v === "launch");
       gearBtn.classList.toggle("on", v === "settings");
       clear(gearBtn);
-      gearBtn.append(svg(v === "settings" ? ICONS.gearFill : ICONS.gear, 14));
+      gearBtn.append(v === "settings" ? svg(ICONS.gearFill, 18) : svg(ICONS.gearLine, 18, { stroke: 1.6 }));
       clear(soundBtn);
-      soundBtn.append(svg(State.settings.soundEnabled ? ICONS.speakerOn : ICONS.speakerOff, 14));
+      soundBtn.append(svg(State.settings.soundEnabled ? ICONS.speakerLine : ICONS.speakerSlashLine, 18, { stroke: 1.6 }));
+      closeBtn.style.display = State.pendingApproval ? "none" : "";
       syncPlanPills();
       el.style.opacity = v === "confused" ? "0" : "1";
     },
@@ -211,7 +232,7 @@ function buildOverview(actions: ViewActions): ViewHost {
   const jump = h(
     "button",
     { class: "icon-btn jump", title: tl("Open"), onclick: () => actions.openTarget() },
-    svg(ICONS.arrowUpRight, 8),
+    svg(ICONS.arrowUpRight, 12),
   );
   const left = card(null, leftBody, jump);
   const pills = h("div", { class: "pills" });
@@ -223,6 +244,16 @@ function buildOverview(actions: ViewActions): ViewHost {
   // runs on, and a slider being dragged must not be rebuilt under the pointer.
   const spotifyCard = buildSpotifyCard();
   let spotifyPill: SpotifyPillHost | null = null;
+  // WhatsApp's card too: its reply field keeps the draft and the keyboard while messages arrive.
+  // Mail's card too (classic Outlook): the search field keeps its text and the keyboard.
+  const mailCard = buildMailCard({ keyboard: (on) => actions.keyboard(on) });
+  const whatsappCard = buildWhatsAppCard({
+    openSettings: () => actions.openSettingsWindow(),
+    keyboard: (on) => actions.keyboard(on),
+    holdOpen: (on) => actions.holdOpen(on),
+  });
+  const yandexMusicCard = buildYandexMusicCard();
+  let yandexMusicPill: YandexMusicPillHost | null = null;
 
   const el = h("div", { class: "view overview" },
     h("div", { class: "left" }, left),
@@ -232,7 +263,7 @@ function buildOverview(actions: ViewActions): ViewHost {
   let pillIds = "";
   let detailOpen = false;
   let lastFocus: string | null = null;
-  let mode: "ticker" | "card" | "plan" | "diff" | "spotify" | null = null;
+  let mode: "ticker" | "card" | "plan" | "diff" | "spotify" | "whatsapp" | "mail" | "yandex" | null = null;
   let cardKey = "";
   /** The list row highlighted at the last sync, to scroll only when it moves. */
   let shownSelection: number | null = null;
@@ -389,6 +420,31 @@ function buildOverview(actions: ViewActions): ViewHost {
           cardKey = "";
         }
         spotifyCard.sync();
+      } else if (task && task.id === MAIL_ID) {
+        if (mode !== "mail") {
+          clear(leftBody);
+          leftBody.append(mailCard.el);
+          mode = "mail";
+          cardKey = "";
+        }
+        mailCard.sync();
+      } else if (task && task.id === WHATSAPP_ID) {
+        // Its own card in every state: not linked, no message, conversations, one open.
+        if (mode !== "whatsapp") {
+          clear(leftBody);
+          leftBody.append(whatsappCard.el);
+          mode = "whatsapp";
+          cardKey = "";
+        }
+        whatsappCard.sync();
+      } else if (task && task.id === YANDEX_MUSIC_ID) {
+        if (mode !== "yandex") {
+          clear(leftBody);
+          leftBody.append(yandexMusicCard.el);
+          mode = "yandex";
+          cardKey = "";
+        }
+        yandexMusicCard.sync();
       } else if (task) {
         const info = State.integrations[task.id];
         const key = [
@@ -419,10 +475,14 @@ function buildOverview(actions: ViewActions): ViewHost {
         pillIds = pillKey;
         clear(pills);
         spotifyPill = null;
+        yandexMusicPill = null;
         for (const t of others) {
           if (t.id === SPOTIFY_ID) {
             spotifyPill = buildSpotifyPill(t, () => actions.setFocus(t.id));
             pills.append(spotifyPill.el);
+          } else if (t.id === YANDEX_MUSIC_ID) {
+            yandexMusicPill = buildYandexMusicPill(t, () => actions.setFocus(t.id));
+            pills.append(yandexMusicPill.el);
           } else {
             pills.append(buildPill(t, actions));
           }
@@ -430,6 +490,7 @@ function buildOverview(actions: ViewActions): ViewHost {
         pruneMiniBots();
       }
       spotifyPill?.sync();
+      yandexMusicPill?.sync();
     },
   };
 }
@@ -449,7 +510,7 @@ export function hasSessionTicker(task: AgentTask): boolean {
 }
 
 function buildPill(task: AgentTask, actions: ViewActions): HTMLElement {
-  const label = task.id === "integration_claude" ? "VS Code" : task.name;
+  const label = task.id === "integration_claude" ? pillDefinition(task.id)!.name : task.name;
   const canvas = createMiniBot(task, 24);
   const pill = h(
     "button",
@@ -543,6 +604,10 @@ function buildApproval(actions: ViewActions): ViewHost {
     if (performance.now() - shownAt < CLICK_GUARD_MS) return;
     actions.decide(d);
   };
+  const inTerminal = () => {
+    if (performance.now() - shownAt < CLICK_GUARD_MS) return;
+    actions.answerInTerminal();
+  };
   return {
     el,
     sync() {
@@ -560,16 +625,21 @@ function buildApproval(actions: ViewActions): ViewHost {
       // is the command, the file path or the URL being authorised, not just the
       // name of the tool asking.
       code.textContent = State.pendingApproval?.command || State.pendingApproval?.tool || "…";
-      // Two buttons, built once. Rebuilding them between a mouse-down and a
-      // mouse-up would swallow the click, and there is nothing left to vary:
-      // "Always" is gone until the remembered-rules list exists to back it.
-      if (rowKey === "built") return;
-      rowKey = "built";
+      // Two buttons, built once per kind of card. Rebuilding them between a
+      // mouse-down and a mouse-up would swallow the click. "Always" is gone until
+      // the remembered-rules list exists to back it. Antigravity waits on the card:
+      // a third button hands the command back to its own prompt in the terminal,
+      // where its "Always allow" lives (as on the Mac).
+      const agy = State.pendingApproval?.pillId === "agent_antigravity";
+      const key = agy ? "agy" : "built";
+      if (rowKey === key) return;
+      rowKey = key;
       clear(row);
       row.append(
         btn(tl("Deny"), "secondary", guarded("deny"), "N"),
         btn(tl("Allow"), "primary", guarded("allow"), "Y"),
       );
+      if (agy) row.append(btn(tl("Reply in terminal"), "secondary", inTerminal));
     },
   };
 }
@@ -865,6 +935,10 @@ export function buildViews(
   map.set("wardrobe", buildWardrobe(actions));
   // Windows email uses Resend; web search placeholders remain separate.
   map.set("mail", buildMail(actions));
+  map.set("update", buildUpdate());
+  map.set("whatsNew", buildWhatsNew());
+  map.set("launch", buildLaunch(actions));
+  // Not in the Windows v1: sending a file by email, window attach + web result.
   map.set("searching", buildPlaceholder(tl("Claude is searching…"), ""));
   map.set("result", buildPlaceholder(tl("Result"), ""));
   return map;

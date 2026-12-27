@@ -70,6 +70,8 @@ enum BadgeType {
     case bang(CGColor)
     case question(CGColor)
     case dot(CGColor)
+    /// A new Coucou is waiting (Mac GitHub build): a white up arrow.
+    case arrow(CGColor)
 }
 
 // MARK: - Mochi track constants (from PISTES.mochi)
@@ -171,7 +173,18 @@ let BotStates: [BotState: BotStateCfg] = [
 @MainActor
 final class BotEngine: ObservableObject {
     var isMini: Bool = false
+    /// A mini Mochi that still draws its outfit (the Mochis agents in the Hub).
+    var miniWearsOutfit: Bool = false
+    /// A Mochis agent's face accessory, worn with its hat (glasses, monocle, scarf, bow): drawn as is.
+    var accessory: Outfit = .none
+    /// The big Mochi showing a Mochis agent (its finished card): the agent's eyes, as in the Hub.
+    var agentLook: Bool = false
     var bodyColor: CGColor? = nil    // override for mini bots
+    /// A new version waits (BotCanvasView sets it while Mochi has nothing else to say):
+    /// the blue up-arrow badge instead of the state's own.
+    private(set) var updateHint = false
+    /// #3B82F6: Mochi's colour while an update waits.
+    static let updateBlue = CGColor(red: 0.231, green: 0.510, blue: 0.965, alpha: 1)
 
     // Animation state (mirrors prototype 's' object)
     var yaw:    CGFloat = 0
@@ -276,6 +289,25 @@ final class BotEngine: ObservableObject {
     var isDancing: Bool = false
     var dancingLevel: CGFloat = 0   // 0→1 over 0.3s, 1→0 over 0.5s
 
+    // How the Mac feels (MochiMood.swift): the target is set every frame on the Mac, the
+    // levels ease towards it.
+    var moodTarget = MochiMood.calm
+    var moodBusy: CGFloat = 0
+    var moodHot: CGFloat = 0
+    var moodFull: CGFloat = 0
+    var moodTired: CGFloat = 0
+    var nextMoodDrop: Double = 0
+    var moodDrops: [MoodDrop] = []
+    var hop = MoodHop()
+    var moodShiftApplied: CGFloat = 0
+    // Stressed eyes: where they dart, when next, their tremble, the next nervous blink.
+    var stressLook = CGPoint.zero
+    var nextStressLook: Double = 0
+    var stressTremble = CGPoint.zero
+    var nextNervousBlink: Double = 0
+    var moodLiftApplied: CGFloat = 0
+    var nextMoodYawn: Double = 0
+
     // Mini wandering look (random, ignores mouse)
     var miniLookTarget: CGPoint = .zero
     var miniLookNextTime: Double = 0
@@ -290,7 +322,7 @@ final class BotEngine: ObservableObject {
         colT = cgColorToTuple(cfg.color)
         setTarget(key: "tint", value: cfg.tint)
         setTarget(key: "tilt", value: cfg.tilt)
-        setBadge(cfg.badge)
+        setBadge(updateHint && (newState == .idle || newState == .sleeping) ? .arrow(Self.updateBlue) : cfg.badge)
 
         switch newState {
         case .finished:
@@ -319,6 +351,14 @@ final class BotEngine: ObservableObject {
         default:
             if prev != .idle || newState != .idle { blink() }
         }
+    }
+
+    /// The caller decides when (an update waits, Mochi idle or asleep); the badge follows.
+    func setUpdateHint(_ on: Bool) {
+        guard on != updateHint else { return }
+        updateHint = on
+        setBadge(on ? .arrow(Self.updateBlue) : cfg.badge)
+        if on { blink() }
     }
 
     func setBadge(_ b: BadgeType?) {
@@ -855,6 +895,8 @@ final class BotEngine: ObservableObject {
     func update(dt: Double) {
         let now = CACurrentMediaTime()
         let dtCG = CGFloat(dt)
+        // The stressed hop of the last frame comes off first (MochiMood.swift).
+        undoMoodOffsets()
 
         // Process tweens
         for key in tweens.keys {
@@ -989,6 +1031,9 @@ final class BotEngine: ObservableObject {
             doMiniBehaviorLoop()
         }
 
+        // The Mac's mood (sweat, puffed up, tired) adjusts the targets above.
+        updateMood(dt: dt, now: now, t: t)
+
         // Smooth look
         let kLook = CGFloat(1 - pow(0.0025, dt))
         let kGen  = CGFloat(1 - pow(0.0008, dt))
@@ -1109,8 +1154,11 @@ final class BotEngine: ObservableObject {
         drawBody(ctx: &ctx, path: bodyPath, R: R, rx: rx, ry: ry,
                  pumpkinColors: outfit == .pumpkin && !isMini)
 
+        // A warm Mac flushes him (MochiMood.swift).
+        drawMoodTint(ctx: &ctx, path: bodyPath, rx: rx, ry: ry)
+
         // Blush — always shows a floor proportional to tint (prototype behaviour)
-        let blushVal = max(blush, tint * 0.5) * (1 - morph)
+        let blushVal = max(blush, tint * 0.5, moodHot * 0.85) * (1 - morph)
         if blushVal > 0.01 {
             drawBlush(ctx: &ctx, path: bodyPath, rx: rx, ry: ry, R: R, blush: blushVal)
         }
@@ -1285,36 +1333,55 @@ final class BotEngine: ObservableObject {
             drawBadge(context: context, size: size, badge: badge, R: R, rx: rx, ry: ry, cx: cx, cy: cy)
         }
 
+        // Sweat and heat waves (MochiMood.swift)
+        drawMoodExtras(context: context, R: R, rx: rx, ry: ry, cx: cx, cy: cy)
+
         // Particles
         drawParticles(context: context, size: size, R: R, cx: cx, cy: cy)
     }
 
     func drawOutfitBehind(context: GraphicsContext, size: CGSize) {
-        guard outfit != .none, !isMini else { return }
+        guard outfit != .none || accessory != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
         let cx = W / 2 + ox * R
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
         // Rigid roll: accessories see roll=0 (they rotate with the body via context transform)
         let outfitRoll: CGFloat = outfitPresence > 0.05 ? 0 : roll
         let mH = MochiH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
-        drawOutfitBehindStatic(context: context, outfit: outfit, H: mH,
-                               cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
-                               roll: outfitRoll, morph: morph, isMini: isMini,
-                               presence: outfitPresence, rollTurns: rollTurns)
+        if outfit != .none {
+            drawOutfitBehindStatic(context: context, outfit: outfit, H: mH,
+                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
+                presence: outfitPresence, rollTurns: rollTurns)
+        }
+        if accessory != .none {
+            drawOutfitBehindStatic(context: context, outfit: accessory, H: mH,
+                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
+                presence: 1, rollTurns: rollTurns)
+        }
     }
 
     func drawOutfitFront(context: GraphicsContext, size: CGSize) {
-        guard outfit != .none, !isMini else { return }
+        guard outfit != .none || accessory != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
         let cx = W / 2 + ox * R
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
         // Rigid roll: accessories see roll=0 (they rotate with the body via context transform)
         let outfitRoll: CGFloat = outfitPresence > 0.05 ? 0 : roll
         let mH = MochiH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
-        drawOutfitFrontStatic(context: context, outfit: outfit, H: mH,
-                              cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
-                              roll: outfitRoll, morph: morph, isMini: isMini,
-                              presence: outfitPresence, rollTurns: rollTurns)
+        if outfit != .none {
+            drawOutfitFrontStatic(context: context, outfit: outfit, H: mH,
+                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
+                presence: outfitPresence, rollTurns: rollTurns)
+        }
+        if accessory != .none {
+            drawOutfitFrontStatic(context: context, outfit: accessory, H: mH,
+                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
+                presence: 1, rollTurns: rollTurns)
+        }
     }
 
     /// World-space center of Mochi's body (used by BotCanvasView for rigid-roll transform)
@@ -1494,19 +1561,22 @@ final class BotEngine: ObservableObject {
             let fx = lerp(f.fx, 1, morph * 0.7)
             let fy = lerp(f.fy, 1, morph * 0.7)
 
-            let eyeMult: CGFloat = isMini ? 1.9 : 1.0
-            let ew = R * MochiConst.eyeW * es * eyeMult
-            let eh = R * MochiConst.eyeH * es * eyeMult
+            let eyeMult: CGFloat = (isMini || agentLook) ? 1.9 : 1.0
+            // Stressed (MochiMood.swift): a little smaller, like pupils tightening with fear,
+            // and trembling.
+            let fear = isMini ? 0 : min(1, moodBusy * 1.3)
+            let ew = R * MochiConst.eyeW * es * eyeMult * (1 - 0.2 * fear)
+            let eh = R * MochiConst.eyeH * es * eyeMult * (1 - 0.1 * fear)
 
             var eyeCtx = ctx
-            eyeCtx.translateBy(x: f.x, y: ey)
+            eyeCtx.translateBy(x: f.x + stressTremble.x * R, y: ey + stressTremble.y * R)
             eyeCtx.scaleBy(x: fx, y: fy)
             drawEyeShape(ctx: &eyeCtx, shape: shape, w: ew, h: eh, open: open, sd: f.sd, R: R)
         }
     }
 
     private func drawEyeShape(ctx: inout GraphicsContext, shape: EyeShape, w: CGFloat, h: CGFloat, open: CGFloat, sd: CGFloat, R: CGFloat) {
-        let ink = isMini ? Color(cgColor: MochiConst.miniInk) : Color(cgColor: MochiConst.ink)
+        let ink = (isMini || agentLook) ? Color(cgColor: MochiConst.miniInk) : Color(cgColor: MochiConst.ink)
         let now = CGFloat(CACurrentMediaTime())
 
         switch shape {
@@ -1545,10 +1615,12 @@ final class BotEngine: ObservableObject {
             ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.5, lineCap: .round))
 
         case .closed:
+            // Asleep: two small arcs, about as wide as an open eye, well apart (they used to be
+            // so wide they met in the middle on a small Mochi).
             var p = Path()
-            p.addArc(center: CGPoint(x: 0, y: -h*0.08), radius: w*0.78,
-                     startAngle: .degrees(15), endAngle: .degrees(165), clockwise: false)
-            ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.36, lineCap: .round))
+            p.addArc(center: CGPoint(x: 0, y: h*0.05), radius: w*0.5,
+                     startAngle: .degrees(20), endAngle: .degrees(160), clockwise: false)
+            ctx.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: w*0.32, lineCap: .round))
 
         case .spiral:
             var p = Path()
@@ -1673,6 +1745,27 @@ final class BotEngine: ObservableObject {
             var inner = Path()
             inner.addEllipse(in: CGRect(x: -R*0.135, y: -R*0.135, width: R*0.27, height: R*0.27))
             ctx.fill(inner, with: .color(Color(cgColor: col)))
+
+        case .arrow(let col):
+            // Same ring as "!" and "?", with an up arrow that rises a little now and then.
+            var ring = Path()
+            ring.addEllipse(in: CGRect(x: -R*0.3, y: -R*0.3, width: R*0.6, height: R*0.6))
+            ctx.fill(ring, with: .color(.black))
+            var inner = Path()
+            inner.addEllipse(in: CGRect(x: -R*0.23, y: -R*0.23, width: R*0.46, height: R*0.46))
+            ctx.fill(inner, with: .color(Color(cgColor: col)))
+            if !isMini {
+                let phase = (now * 0.8).truncatingRemainder(dividingBy: 1)
+                let lift = phase < 0.25 ? -sin(phase / 0.25 * .pi) * R * 0.035 : 0
+                var arrow = Path()
+                arrow.move(to: CGPoint(x: 0, y: R*0.12 + lift))
+                arrow.addLine(to: CGPoint(x: 0, y: -R*0.11 + lift))
+                arrow.move(to: CGPoint(x: -R*0.09, y: -R*0.02 + lift))
+                arrow.addLine(to: CGPoint(x: 0, y: -R*0.11 + lift))
+                arrow.addLine(to: CGPoint(x: R*0.09, y: -R*0.02 + lift))
+                ctx.stroke(arrow, with: .color(.white),
+                           style: StrokeStyle(lineWidth: R*0.055, lineCap: .round, lineJoin: .round))
+            }
         }
     }
 
@@ -1811,6 +1904,7 @@ private func badgeString(_ b: BadgeType?) -> String {
     case .bang(let c):     return "bang-\(hex(c))"
     case .question(let c): return "q-\(hex(c))"
     case .dot(let c):      return "dot-\(hex(c))"
+    case .arrow(let c):    return "arrow-\(hex(c))"
     }
 }
 
@@ -1862,6 +1956,7 @@ extension BadgeType: Equatable {
         case (.bang, .bang): return true
         case (.question, .question): return true
         case (.dot, .dot): return true
+        case (.arrow, .arrow): return true
         default: return false
         }
     }

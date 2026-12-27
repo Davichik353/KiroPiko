@@ -59,7 +59,7 @@ export function mountSettings(root: HTMLElement, version: string, pages: Setting
       const position = visible.indexOf(i);
       const next = event.key === "ArrowDown" ? visible[(position + 1) % visible.length]
         : event.key === "ArrowUp" ? visible[(position + visible.length - 1) % visible.length]
-        : event.key === "Home" ? visible[0] : event.key === "End" ? visible[visible.length - 1] : -1;
+        : event.key === 'Home' ? visible[0] : event.key === "End" ? visible[visible.length - 1] : -1;
       if (next < 0) return;
       event.preventDefault(); buttons[next].focus(); show(next);
     });

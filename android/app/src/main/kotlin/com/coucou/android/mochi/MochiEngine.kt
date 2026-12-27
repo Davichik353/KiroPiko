@@ -1,6 +1,7 @@
 package com.coucou.android.mochi
 
 import com.coucou.android.mochi.outfit.Outfit
+import com.coucou.android.mochi.skin.Skin
 import com.coucou.android.core.Ease
 import com.coucou.android.core.EaseFn
 import kotlin.math.PI
@@ -64,6 +65,14 @@ class MochiEngine(
     /** 0 = gone, 1 = fully on. */
     var outfitPresence = 0.0
     private var outfitTarget: Outfit = Outfit.NONE
+
+    /** A skin worn instead of a built-in outfit (then [outfit] is NONE), with the same leave-and-enter animation. */
+    internal var skin: Skin? = null
+        private set
+    private var skinTarget: Skin? = null
+
+    /** Something is worn, a built-in outfit or a skin. */
+    private val wearing: Boolean get() = outfit != Outfit.NONE || skin != null
 
     // Spring lag of the soft parts (pompoms, hat tips, scarf end), -1..1.
     var physDx = 0.0
@@ -367,21 +376,28 @@ class MochiEngine(
      * Dresses Mochi. Animated: the old outfit leaves (180 ms), the new one drops in (350 ms) and Mochi does a
      * little squash (BotEngine.setOutfit on the Mac, setOutfit in windows/src/mochi/engine.ts).
      */
-    fun setOutfit(next: Outfit, animated: Boolean = true) {
-        if (next == outfitTarget) return
+    fun setOutfit(next: Outfit, animated: Boolean = true) = setWorn(next, null, animated)
+
+    /** Dresses Mochi in a built-in outfit, or (with a [skin]) in a skin; [next] is then NONE. */
+    internal fun setWorn(next: Outfit, skin: Skin?, animated: Boolean = true) {
+        if (next == outfitTarget && skin?.id == skinTarget?.id) return
         outfitTarget = next
+        skinTarget = skin
         tweens.remove(Prop.OUTFIT_PRESENCE)
         locks.remove(Prop.OUTFIT_PRESENCE)
+        val none = next == Outfit.NONE && skin == null
         val enter = {
             outfit = next
+            this.skin = skin
             anim(Prop.OUTFIT_PRESENCE, keys(Triple(1.0, 350.0, Ease.inOut))) { squash() }
         }
         if (!animated) {
             outfit = next
-            outfitPresence = if (next != Outfit.NONE) 1.0 else 0.0
-        } else if (next == Outfit.NONE) {
-            anim(Prop.OUTFIT_PRESENCE, keys(Triple(0.0, 180.0, Ease.inOut))) { outfit = Outfit.NONE }
-        } else if (outfit == Outfit.NONE) {
+            this.skin = skin
+            outfitPresence = if (!none) 1.0 else 0.0
+        } else if (none) {
+            anim(Prop.OUTFIT_PRESENCE, keys(Triple(0.0, 180.0, Ease.inOut))) { outfit = Outfit.NONE; this.skin = null }
+        } else if (!wearing) {
             outfitPresence = 0.0
             enter()
         } else {
@@ -390,17 +406,23 @@ class MochiEngine(
     }
 
     /** Wearing something visible: the body then turns as one piece when it rolls. */
-    val rigidRoll: Boolean get() = !isMini && outfit != Outfit.NONE && outfitPresence > 0.05
+    val rigidRoll: Boolean get() = !isMini && wearing && outfitPresence > 0.05
+
+    /**
+     * Reduce motion (Settings): no idle animation at all, so nothing moves until the state changes: no breathing, bouncing or scanning,
+     * no random blinks, no floating particles and no wandering of the small bots. A change of state still plays, once.
+     */
+    @Volatile var reduceMotion: Boolean = false
 
     /** True while anything is still moving, so the host can stop its frame loop. */
     val busy: Boolean
         get() = tweens.isNotEmpty() || scheduled.isNotEmpty() || _particles.isNotEmpty() ||
-            cfg.bounces || cfg.scans || cfg.breathes || cfg.zz || cfg.sweat || isMini ||
+            (!reduceMotion && (cfg.bounces || cfg.scans || cfg.breathes || cfg.zz || cfg.sweat || isMini)) ||
             abs(tgYaw - yaw) > 0.002 || abs(tgPitch - pitch) > 0.002 || abs(tgTilt - tilt) > 0.002 ||
             abs(tgSy - sy) > 0.002 || abs(tgSx - sx) > 0.002 || abs(tgEs - es) > 0.002 ||
             slotH > 0.001 || abs(slotHVel) > 0.001 ||
             abs(col.r - colT.r) > 0.003 || abs(col.g - colT.g) > 0.003 || abs(col.b - colT.b) > 0.003 ||
-            (outfit != Outfit.NONE && (abs(physVx) > 0.01 || abs(physVy) > 0.01))
+            (wearing && (abs(physVx) > 0.01 || abs(physVy) > 0.01))
 
     // ── Tweens ──────────────────────────────────────────────────────────────────
 
@@ -446,7 +468,7 @@ class MochiEngine(
             ty = ty * 0.35 + lx * 0.55
             tp = tp * 0.3 + ly * 0.5
         }
-        if (cfg.scans) {
+        if (cfg.scans && !reduceMotion) {
             ty = sin(t * 2.6) * 0.6
             tp = -0.06
         }
@@ -454,7 +476,7 @@ class MochiEngine(
         if (state == BotState.DIZZY) ty = sin(t * 9) * 0.25
 
         // Mini bots never follow the pointer; they wander.
-        if (isMini && cfg.look == null && !cfg.scans && state != BotState.SLEEPING && state != BotState.DIZZY) {
+        if (isMini && !reduceMotion && cfg.look == null && !cfg.scans && state != BotState.SLEEPING && state != BotState.DIZZY) {
             if (n > miniLookNextTime) {
                 miniLookX = -0.88 + random.nextDouble() * 1.76
                 miniLookY = -0.55 + random.nextDouble() * 1.0
@@ -465,7 +487,7 @@ class MochiEngine(
         }
 
         tgYaw = ty
-        tgPitch = tp
+        tgPitch = tp * (skin?.lookRange ?: 1.0) // a skin on the face leaves the eyes less room to look up and down
         tgTilt = cfg.tilt
 
         if (n > waveStart && n < waveUntil) {
@@ -473,15 +495,15 @@ class MochiEngine(
             tgTilt = -0.06 + sin(2 * PI * 1.2 * wt) * 0.07
         }
 
-        val bounce = if (cfg.bounces) -abs(sin(t * 5.2)) * 0.07 else 0.0
+        val bounce = if (cfg.bounces && !reduceMotion) -abs(sin(t * 5.2)) * 0.07 else 0.0
         val kGen = 1 - 0.0008.pow(dt)
         if (Prop.OY !in locks) oy += (bounce - oy) * kGen
 
-        if (cfg.breathes) {
+        if (cfg.breathes && !reduceMotion) {
             val amp = if (isMini) 0.07 else 0.035
             tgSy = 1 + sin(t * 1.8) * amp
             tgSx = 1 - sin(t * 1.8) * amp * 0.57
-        } else if (isMini) {
+        } else if (isMini && !reduceMotion) {
             tgSy = 1 + sin(t * 2.2) * 0.04
             tgSx = 1 - sin(t * 2.2) * 0.02
         } else {
@@ -489,7 +511,7 @@ class MochiEngine(
             tgSx = 1.0
         }
 
-        if (isMini && n > miniNextBehavior) doMiniBehaviorLoop()
+        if (isMini && !reduceMotion && n > miniNextBehavior) doMiniBehaviorLoop()
 
         val kLook = 1 - 0.0025.pow(dt)
         if (Prop.YAW !in locks) yaw += (tgYaw - yaw) * kLook
@@ -502,7 +524,7 @@ class MochiEngine(
         col = col.mix(colT, 1 - 0.002.pow(dt))
 
         if (n > nextBlink) {
-            if (state != BotState.SLEEPING && state != BotState.DIZZY) {
+            if (!reduceMotion && state != BotState.SLEEPING && state != BotState.DIZZY) {
                 blink()
                 if (random.nextDouble() < 0.22) after(230.0) { blink() }
             }
@@ -516,8 +538,8 @@ class MochiEngine(
 
         if (n - lastAmbient > 1.3) {
             lastAmbient = n
-            if (cfg.zz) emit(ParticleType.Z, 1)
-            if (!isMini && cfg.sweat && random.nextDouble() < 0.5) emit(ParticleType.SWEAT, 1)
+            if (!reduceMotion && cfg.zz) emit(ParticleType.Z, 1)
+            if (!reduceMotion && !isMini && cfg.sweat && random.nextDouble() < 0.5) emit(ParticleType.SWEAT, 1)
         }
 
         _particles.forEach { it.age += dt }

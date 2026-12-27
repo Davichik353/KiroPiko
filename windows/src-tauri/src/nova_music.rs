@@ -76,7 +76,7 @@ pub async fn nova_media_snapshot() -> Result<Option<MediaSnapshot>, String> {
         let rate = info.PlaybackRate().ok().and_then(|v| v.Value().ok()).filter(|r| r.is_finite() && *r > 0.0).unwrap_or(1.0);
         let position = (sampled_position + elapsed * rate).min(duration);
         let source = session.SourceAppUserModelId().map_err(|e| e.to_string())?.to_string();
-        let yandex = crate::yandex_music::is_yandex(&source);
+        let yandex = crate::nova_yandex::is_yandex(&source);
         Ok(Some(MediaSnapshot { source,
             title: properties.Title().map_err(|e| e.to_string())?.to_string(),
             artist: properties.Artist().map_err(|e| e.to_string())?.to_string(),
@@ -87,8 +87,8 @@ pub async fn nova_media_snapshot() -> Result<Option<MediaSnapshot>, String> {
             can_previous: controls.IsPreviousEnabled().unwrap_or(false), can_next: controls.IsNextEnabled().unwrap_or(false),
             can_seek: duration > 0.0 && controls.IsPlaybackPositionEnabled().unwrap_or(false),
             can_shuffle: controls.IsShuffleEnabled().unwrap_or(false), can_repeat: controls.IsRepeatEnabled().unwrap_or(false),
-            yandex_shuffle: yandex && crate::yandex_music::button("shuffle", false).unwrap_or(false),
-            yandex_repeat: yandex && crate::yandex_music::button("repeat", false).unwrap_or(false),
+            yandex_shuffle: yandex && crate::nova_yandex::button("shuffle", false).unwrap_or(false),
+            yandex_repeat: yandex && crate::nova_yandex::button("repeat", false).unwrap_or(false),
         }))
     })).await.map_err(|e| e.to_string())? }
     #[cfg(not(windows))]
@@ -139,8 +139,8 @@ pub async fn nova_media_control(action: String, source: String, value: Option<f6
         }
         let accepted = match action.as_str() {
             "yandexShuffle" | "yandexRepeat" => {
-                if !crate::yandex_music::is_yandex(&source) { return Err("Эта команда доступна только приложению Яндекс Музыки.".into()); }
-                crate::yandex_music::button(if action == "yandexShuffle" { "shuffle" } else { "repeat" }, true)?
+                if !crate::nova_yandex::is_yandex(&source) { return Err("Эта команда доступна только приложению Яндекс Музыки.".into()); }
+                crate::nova_yandex::button(if action == "yandexShuffle" { "shuffle" } else { "repeat" }, true)?
             },
             "play" => finish!(session.TryPlayAsync()),
             "pause" => finish!(session.TryPauseAsync()),
