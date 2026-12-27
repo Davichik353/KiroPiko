@@ -1,8 +1,23 @@
+import { drawSkin, skinFor } from "../../mochi/skins";
+import { makeHead } from "../../mochi/outfits";
 import type { Outfit } from "../../mochi/wardrobe";
 import { KIRO_RIG, type RigPose, type RigPlacement } from "./rig";
 
 /** Shared vector pieces, measured from the actual face; Android uses the same JSON. */
 export function drawRigAccessories(ctx: CanvasRenderingContext2D, outfit: Outfit, pose: RigPose, p: RigPlacement, layer: "front" | "behind", profile = false) {
+  const skin = skinFor(outfit);
+  if (skin) {
+    // Skin coordinates are relative to the face. Follow the eye landmarks in every pose.
+    const head = makeHead(p.eyeSpan * 1.25);
+    const state = { presence: 1, morph: 0 };
+    ctx.save();
+    ctx.translate(p.originX + pose.eye[0] * p.scale, p.originY + pose.eye[1] * p.scale);
+    ctx.rotate(pose.angle);
+    if (layer === "front") drawSkin(ctx, skin, head, state, "body");
+    drawSkin(ctx, skin, head, state, layer);
+    ctx.restore();
+    return;
+  }
   for (const shape of KIRO_RIG.accessories[outfit] ?? []) {
     if (shape.layer !== layer) continue;
     if (profile && (outfit === "sunglasses" || outfit === "roundGlasses") && shape.ellipse && shape.ellipse[0] < 0) continue;

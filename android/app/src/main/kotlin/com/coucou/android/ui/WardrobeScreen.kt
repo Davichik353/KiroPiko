@@ -148,7 +148,7 @@ fun WardrobeScreen(model: AppModel, onBack: () -> Unit) {
     LazyColumn(Modifier.padding(horizontal = Gutter), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = BarClearance), verticalArrangement = Arrangement.spacedBy(Gap)) {
         item { ScreenTitle(stringResource(R.string.wardrobe_title), onBack) }
         item { KiroLiveScene(model, preview = true) }
-        item { Text(stringResource(outfitLabelRes(model.outfitSelection)), style = TypeScale.TITLE.style(t.text.c())) }
+        item { Text(selectionLabel(model.outfitSelection), style = TypeScale.TITLE.style(t.text.c())) }
         item {
             Panel {
                 ListRow(

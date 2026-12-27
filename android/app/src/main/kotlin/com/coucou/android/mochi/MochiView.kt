@@ -3,14 +3,10 @@ package com.coucou.android.mochi
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.coucou.android.core.FramePolicy
@@ -30,7 +26,6 @@ fun MochiView(engine: MochiEngine, modifier: Modifier = Modifier) {
     androidx.compose.runtime.SideEffect { engine.reduceMotion = reduced }
     LaunchedEffect(engine, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            reduced=motionOff()
             var last = 0L
             while (true) {
                 // Reduce motion: nothing idles, so while nothing is moving the loop only wakes a few times a second (a state change

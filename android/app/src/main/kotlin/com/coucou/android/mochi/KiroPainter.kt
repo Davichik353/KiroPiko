@@ -10,6 +10,12 @@ import android.graphics.RectF
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import com.coucou.android.mochi.outfit.ComposeGfx
+import com.coucou.android.mochi.outfit.Ctx2D
+import com.coucou.android.mochi.outfit.OutfitState
+import com.coucou.android.mochi.outfit.makeHead
+import com.coucou.android.mochi.skin.Layer
+import com.coucou.android.mochi.skin.drawSkin
 import kotlin.math.sin
 
 /** KiroPiko's own illustrations; the original engine keeps agent/touch lifecycle semantics. */
@@ -64,6 +70,20 @@ object KiroPainter {
         }
         val index = frame(e.state, face)
         val layout = rig ?: return
+        fun skinLayer(canvas: androidx.compose.ui.graphics.Canvas, pose: KiroPose, p: KiroPlacement, layer: Layer) {
+            val skin = e.skin ?: return
+            if (e.isMini) return
+            val head = makeHead(p.eyeSpan * 1.25)
+            val state = OutfitState(e.outfitPresence, e.morph)
+            canvas.save()
+            canvas.translate(p.originX + pose.eye[0] * p.scale, p.originY + pose.eye[1] * p.scale)
+            canvas.rotate(Math.toDegrees(pose.angle.toDouble()).toFloat())
+            val bounds = androidx.compose.ui.geometry.Rect(-size.width, -size.height, size.width, size.height)
+            val ctx = Ctx2D(ComposeGfx(canvas, bounds))
+            if (layer == Layer.FRONT) drawSkin(ctx, skin, head, state, Layer.BODY)
+            drawSkin(ctx, skin, head, state, layer)
+            canvas.restore()
+        }
         val outfit = if (e.isMini) "none" else e.outfit.id
         if(play != null && !bust) {
             val costume=layout.costumeWalkOutfits.indexOf(outfit)
@@ -79,9 +99,11 @@ object KiroPainter {
                     val c=canvas.nativeCanvas;c.save();if(play.football)c.translate(-size.width*.08f,0f)
                     val wearAccessories=costume<0 && outfit!="witchHat"
                     if(wearAccessories)accessories(c,outfit,pose,p,"behind")
+                    skinLayer(canvas, pose, p, Layer.BEHIND)
                     val r=pose.rect
                     c.drawBitmap(bitmap,Rect(r[0].toInt(),r[1].toInt(),(r[0]+r[2]).toInt(),(r[1]+r[3]).toInt()),RectF(p.x,p.y,p.x+p.width,p.y+p.height),paint)
                     if(wearAccessories)accessories(c,outfit,pose,p,"front",!play.football)
+                    skinLayer(canvas, pose, p, Layer.FRONT)
                     c.restore()
                 }
                 return
@@ -104,6 +126,7 @@ object KiroPainter {
             c.scale(1f, 1f + breath)
             c.translate(-size.width / 2, -size.height * .8f)
             if (!useHoliday) accessories(c, outfit, pose, placement, "behind")
+            skinLayer(canvas, pose, placement, Layer.BEHIND)
             if(play != null && !bust) {
                 val top=pose.baseline-(pose.baseline-pose.eye[1])*.30f
                 val center=pose.eye[0];val span=pose.span
@@ -126,6 +149,7 @@ object KiroPainter {
                 c.drawBitmap(bitmap, Rect(r[0].toInt(), r[1].toInt(), (r[0]+r[2]).toInt(), (r[1]+r[3]).toInt()), RectF(left, top, left+r[2]*placement.scale, top+r[3]*placement.scale), paint)
             }
             if (!useHoliday) accessories(c, outfit, pose, placement, "front")
+            skinLayer(canvas, pose, placement, Layer.FRONT)
             c.restore()
         }
     }

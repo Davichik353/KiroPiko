@@ -42,14 +42,14 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
     val view=LocalView.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val engine=remember { MochiEngine({ SystemClock.elapsedRealtimeNanos()/1e6 }) }
-    val worn=model.dress()
+    val worn=model.wear()
     val state=if(preview) BotState.IDLE else model.sessions.firstOrNull()?.state ?: BotState.IDLE
     var visible by remember { mutableStateOf(false) }
     var clock by remember { mutableDoubleStateOf(0.0) }
     var still by remember { mutableStateOf(true) }
     var tapped by remember { mutableDoubleStateOf(-100.0) }
     val quiet=model.settings.quiet
-    LaunchedEffect(worn,state) { KiroPainter.load(context);engine.setOutfit(worn,animated=false);engine.setState(state,force=true) }
+    LaunchedEffect(worn,state) { KiroPainter.load(context);engine.setWorn(worn.outfit, worn.skin, animated=false);engine.setState(state,force=true) }
     LaunchedEffect(lifecycle,visible,quiet) {
         if(!visible)return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
