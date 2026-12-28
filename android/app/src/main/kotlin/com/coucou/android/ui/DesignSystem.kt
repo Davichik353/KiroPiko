@@ -96,15 +96,15 @@ internal fun DrawScope.drawWash(color: Color, alpha: Float) {
     )
 }
 
-/** The hero panel at the top of Home: black, hanging from the screen's top edge. */
+/** The Home panel follows the selected theme. */
 @Composable
 fun HeroPanel(modifier: Modifier = Modifier, wash: Color? = null, content: @Composable ColumnScope.() -> Unit) {
     val t = tokens()
     val shape = RoundedCornerShape(bottomStart = Radii.HERO_BOTTOM.dp, bottomEnd = Radii.HERO_BOTTOM.dp)
     Column(
-        modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(IslandSurface.HERO.c(),tokens().bg.c())))
-            .border(1.dp, tokens().line.c().copy(alpha=.6f), shape)
-            .then(if (wash != null) Modifier.drawBehind { drawWash(wash, 0.18f) } else Modifier),
+        modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(t.hero.c(), t.bg.c())))
+            .border(1.dp, t.heroLine.c(), shape)
+            .then(if (wash != null) Modifier.drawBehind { drawWash(wash, t.washAlpha.toFloat()) } else Modifier),
         content = content,
     )
 }

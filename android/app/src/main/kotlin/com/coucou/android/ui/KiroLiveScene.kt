@@ -90,11 +90,11 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
                 val jump=if(!still && clock-tapped<.65) sin((clock-tapped)/.65*PI).toFloat()*14.dp.toPx() else 0f
                 val y=size.height-avatar-46.dp.toPx()-jump
                 val floor=size.height-46.dp.toPx()-avatar*.06f
-                drawLine(Color(0xffb7a2d0).copy(alpha=.13f),Offset(8.dp.toPx(),floor),Offset(size.width-8.dp.toPx(),floor),1.dp.toPx())
+                drawLine(t.textDim.c().copy(alpha=.13f),Offset(8.dp.toPx(),floor),Offset(size.width-8.dp.toPx(),floor),1.dp.toPx())
                 for(i in 0..4) {
                     val dotX=(((tick*(.028+i*.003)+i*.19)%1)*size.width).toFloat()
                     val dotY=(12+i%3*17).dp.toPx()
-                    drawCircle(Color(0xfff4b38a).copy(alpha=.22f),1.3.dp.toPx(),Offset(dotX,dotY))
+                    drawCircle(t.primaryButton.c().copy(alpha=.22f),1.3.dp.toPx(),Offset(dotX,dotY))
                 }
                 inset(left=x,top=y,right=size.width-x-avatar,bottom=size.height-y-avatar) {
                     withTransform({if(active && frame.left)scale(-1f,1f,Offset(size.width/2,size.height/2))}) {
@@ -104,9 +104,10 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
                 if(active && frame.football) {
                     val (ballX, ballY) = KiroPlay.ball(frame.time)
                     val center = Offset(x + avatar * ballX, floor + avatar * (ballY - .94f))
-                    drawCircle(Color(0xfff7f0e8),avatar*.045f,center);drawCircle(Color(0xff30283d),avatar*.018f,center)
+                    drawCircle(t.text.c(), avatar * .045f, center)
+                    drawCircle(t.panel.c(), avatar * .018f, center)
                 }
-                val colors=listOf(0xffb7a2d0,0xfff4b38a,0xffed9ba7,0xfff4d3a2,0xff9681ad)
+                val colors = listOf(t.textDim, t.primaryButton, t.danger, t.text, t.textFaint)
                 for(i in 0..4) {
                     val cell=size.width/5f
                     val w=minOf(28.dp.toPx(),cell*.58f);val h=w*.8f
@@ -126,7 +127,7 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
                     val step=if(walking) kotlin.math.abs(sin(phase)).toFloat() else 0f
                     val floorY=size.height-5.dp.toPx()
                     val py=floorY-3.dp.toPx()-step*1.5.dp.toPx()
-                    val ink=Color(0xff221c2b)
+                    val ink = t.bg.c()
                     for(foot in 0..1) {
                         val lift=if(walking)kotlin.math.max(0.0,sin(phase+foot*PI)).toFloat()*3.dp.toPx() else 0f
                         drawRoundRect(Color(colors[i]).copy(alpha=.85f),Offset(px+w*(.16f+foot*.48f),floorY-lift),Size(w*.22f,3.dp.toPx()),CornerRadius(1.5.dp.toPx()))
