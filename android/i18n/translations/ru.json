@@ -1,8 +1,8 @@
 {
   "strings": {
     "app_name": "KiroPiko",
-    "about_credit": "KiroPiko · Android © Rhytam Biswas · Coucou © Louis Raillé (MIT)",
-    "about_repo": "github.com/Davichik353/KiroPiko",
+    "about_credit": "KiroPiko для Android создан на основе Coucou. Авторы оригинала — Louis Raillé и Rhytam Biswas.",
+    "about_repo": "github.com/Louis-CFM/coucou",
     "licences_title": "Лицензии",
     "licences_intro": "Код Coucou используется по лицензии MIT. В KiroPiko используются собственные персонаж, оформление, значки и звуки. Лицензии библиотек приведены ниже.",
     "about_assets": "Персонаж Киро и оформление KiroPiko заменяют ресурсы Coucou. Исходный код Android: © Rhytam Biswas, MIT. Основа Coucou: © Louis Raillé.",
@@ -21,7 +21,7 @@
     "widget_big_description": "Kiro, расход тарифа и быстрые кнопки.",
     "widget_pill_label": "Статус в одну строку",
     "widget_pill_description": "Самый срочный агент в одной строке.",
-    "widget_alert_label": "Ожидают подтверждения",
+    "widget_alert_label": "Нужно ваше решение",
     "widget_alert_description": "Спокойно, пока агенту не понадобится твоё подтверждение.",
     "widget_ring_label": "Использование плана",
     "widget_ring_description": "Сколько уже израсходовано по тарифу Claude или Codex.",
@@ -566,7 +566,11 @@
     "support_update_note": "Проверка обращается к GitHub только по кнопке. Откройте скачанный APK в «Загрузках» и подтвердите установку Android. Обновляйте поверх приложения, чтобы сохранить настройки.",
     "widget_project_hidden": "Проект не передан",
     "widget_decision_count": "Ждут ответа: %1$d",
-    "widget_wait_format": "Ждёт %s"
+    "widget_wait_format": "Ждёт %s",
+    "tool_interface": "Проверяет интерфейс",
+    "tool_docs": "Читает документацию",
+    "tool_github": "Работает с GitHub",
+    "tool_code": "Выполняет код"
   },
   "plurals": {
     "widget_n_waiting": {

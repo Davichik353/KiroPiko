@@ -573,6 +573,10 @@ internal object TextIds {
         "widget_project_hidden" to R.string.widget_project_hidden,
         "widget_decision_count" to R.string.widget_decision_count,
         "widget_wait_format" to R.string.widget_wait_format,
+        "tool_interface" to R.string.tool_interface,
+        "tool_docs" to R.string.tool_docs,
+        "tool_github" to R.string.tool_github,
+        "tool_code" to R.string.tool_code,
     )
 
     val plurals: Map<String, Int> = mapOf(

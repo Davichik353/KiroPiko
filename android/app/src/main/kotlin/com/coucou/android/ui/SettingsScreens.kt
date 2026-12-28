@@ -453,6 +453,14 @@ fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit
             Panel {
                 Column(Modifier.padding(Spacing.INSIDE.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.about_credit), style = TypeScale.BODY.style(t.text.c()))
+                    Text(stringResource(R.string.about_assets), style = TypeScale.SECONDARY.style(t.textDim.c()))
+                    Text(
+                        Attribution.PROJECT_URL.removePrefix("https://"),
+                        Modifier.heightIn(min = Spacing.MIN_TOUCH.dp).clickable(role = Role.Button) {
+                            runCatching { uri.openUri(Attribution.PROJECT_URL) }
+                        }.padding(vertical = 14.dp),
+                        style = TypeScale.BODY.style(t.text.c()).copy(textDecoration = TextDecoration.Underline),
+                    )
                     Text(
                         stringResource(R.string.about_repo),
                         Modifier.heightIn(min = Spacing.MIN_TOUCH.dp).clickable(role = Role.Button) { runCatching { uri.openUri(Attribution.REPO_URL) } }.padding(vertical = 14.dp),

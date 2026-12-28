@@ -49,7 +49,18 @@ object ToolLabels {
         "tool_planning" to "Planning",
     )
 
-    private fun known(name: String): String? = KNOWN[key(name)]?.let { Texts.t(it, KNOWN_ENGLISH.getValue(it)) }
+    private fun known(name: String): String? {
+        val id = name.lowercase()
+        if (id.startsWith("mcp__")) {
+            when {
+                "cua_repl" in id || "computer_use" in id -> return Texts.t("tool_interface", "Checking the interface")
+                "context7" in id -> return Texts.t("tool_docs", "Reading documentation")
+                "github" in id -> return Texts.t("tool_github", "Working with GitHub")
+                "node_repl" in id -> return Texts.t("tool_code", "Running code")
+            }
+        }
+        return KNOWN[key(name)]?.let { Texts.t(it, KNOWN_ENGLISH.getValue(it)) }
+    }
 
     /** The same tools as an action after "wants to" or "Allowed:": "run a command", "edit files". */
     private val ACTIONS = mapOf(
@@ -122,8 +133,7 @@ object ToolLabels {
         // A file name where a tool's name should be ("SessionScreen.kt"): never cleaned into words, only "A file".
         if (looksLikeAFile(head)) return Texts.t("tool_a_file", "A file")
         // An unknown word shows only if it can be a tool's name: a key or a token pasted in its place never does.
-        if (known(head) == null && !plausibleToolName(head)) return ""
-        val tool = known(head) ?: clean(head)
+        val tool = known(head) ?: if (plausibleToolName(head)) clean(head) else return ""
         val program = if (rest.isNotEmpty()) SafeText.requestLabel(head, rest).substringAfter(SEP, "") else ""
         return if (program.isNotEmpty()) "$tool$SEP$program" else tool
     }
@@ -148,7 +158,7 @@ object ToolLabels {
     private val SEPARATORS = Regex("[_\\-.:]+")
     private val CAMEL = Regex("(?<=[a-z0-9])(?=[A-Z])")
 
-    /** "mcp__github__list_issues" to "Mcp github list issues"; "FooBar" to "Foo bar". */
+    /** An unknown identifier such as FooBar becomes Foo bar. */
     fun clean(name: String): String =
         name.replace(SEPARATORS, " ").replace(CAMEL, " ").trim().lowercase().replaceFirstChar { it.uppercaseChar() }
 }

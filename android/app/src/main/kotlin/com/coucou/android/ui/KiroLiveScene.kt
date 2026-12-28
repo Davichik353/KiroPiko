@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import com.coucou.android.core.Spacing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -77,7 +79,7 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
             Text(if(still) CoreLanguage.text("A quiet moment together.","Тихо посижу рядом.")
                 else if(clock-tapped<3) CoreLanguage.text("Hi! I'm here.","Привет! Я рядом.")
                 else CoreLanguage.text("Tap Kiro to say hello.","Нажми на Киро, чтобы поздороваться."),style=TypeScale.SECONDARY.style(t.textDim.c()))
-            Canvas(Modifier.fillMaxWidth().height(208.dp)
+            Canvas(Modifier.fillMaxWidth().heightIn(min = Spacing.MIN_TOUCH.dp).height(208.dp)
                 .onGloballyPositioned { val r=it.boundsInWindow();visible=r.bottom>0 && r.top<view.height && r.height>0 }
                 .clickable(role=Role.Button,onClickLabel=CoreLanguage.text("Say hello to Kiro","Поздороваться с Киро")){tapped=clock}) {
                 val tick=if(still)0.0 else clock

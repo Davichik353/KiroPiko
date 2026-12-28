@@ -2,8 +2,8 @@
   "_about": "English source for the Android app (English only). Edit this file, then run: node android/scripts/gen-strings.mjs . Placeholders are %1$s style.",
   "strings": {
     "app_name": "KiroPiko",
-    "about_credit": "KiroPiko · Android © Rhytam Biswas · Coucou © Louis Raillé (MIT)",
-    "about_repo": "github.com/Davichik353/KiroPiko",
+    "about_credit": "KiroPiko for Android. Based on Coucou by Louis Raillé and Rhytam Biswas.",
+    "about_repo": "github.com/Louis-CFM/coucou",
     "licences_title": "Licences",
     "licences_intro": "Coucou source code is MIT-licensed. KiroPiko uses its own character, artwork, icon and sounds. Library licences are listed below.",
     "about_assets": "KiroPiko character and artwork replace Coucou assets. Android source: © Rhytam Biswas, MIT. Coucou foundation: © Louis Raillé.",
@@ -22,7 +22,7 @@
     "widget_big_description": "Kiro, your plan usage and quick buttons.",
     "widget_pill_label": "One-line status",
     "widget_pill_description": "Your most urgent agent on one line.",
-    "widget_alert_label": "Approvals waiting",
+    "widget_alert_label": "Needs your decision",
     "widget_alert_description": "Calm, until an agent needs your approval.",
     "widget_ring_label": "Plan usage",
     "widget_ring_description": "How much of your Claude or Codex plan is used.",
@@ -545,7 +545,7 @@
     "party_ny_sub": "Here's to a new year with your agents.",
     "party_tap": "Tap to continue",
     "about_unofficial": "KiroPiko for Android — your AI companion, connected to your computer.",
-    "pairing_footer": "KiroPiko for Android, by Rhytam Biswas.",
+    "pairing_footer": "KiroPiko for Android",
     "channel_link_desc": "KiroPiko is connected to your computer",
     "channel_updates_desc": "An agent finished, failed or has a question",
     "channel_quiet": "Requests without sound",
@@ -567,7 +567,11 @@
     "support_update_note": "Checking contacts GitHub only when you tap. Open the downloaded APK from Downloads and confirm the Android installer. Update over the existing app to keep settings.",
     "widget_project_hidden": "Project not shared",
     "widget_decision_count": "%1$d waiting",
-    "widget_wait_format": "Waiting %s"
+    "widget_wait_format": "Waiting %s",
+    "tool_interface": "Checking the interface",
+    "tool_docs": "Reading documentation",
+    "tool_github": "Working with GitHub",
+    "tool_code": "Running code"
   },
   "plurals": {
     "widget_n_waiting": {

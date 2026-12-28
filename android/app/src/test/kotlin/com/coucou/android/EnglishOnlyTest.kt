@@ -11,7 +11,11 @@ class EnglishOnlyTest {
     private fun entries(path: String) = Regex("""<string name="(\w+)">(.*?)</string>""").findAll(read(path)).associate { it.groupValues[1] to it.groupValues[2] }
 
     @Test fun theBuildIncludesEnglishAndRussianResources() {
-        assertTrue(read("build.gradle.kts").contains("listOf(\"en\", \"ru\")"))
+        val locales = read("build.gradle.kts").lineSequence()
+            .first { it.trimStart().startsWith("resourceConfigurations +=") }
+            .substringAfter("listOf(").substringBefore(')').split(',').map { it.trim().trim('"') }
+        assertTrue("English must be packaged", "en" in locales)
+        assertTrue("Russian must be packaged", "ru" in locales)
         assertTrue(read("src/main/AndroidManifest.xml").contains("localeConfig"))
         val config = read("src/main/res/xml/locales_config.xml")
         assertTrue(config.contains("android:name=\"ru\"") && config.contains("android:name=\"en\""))
