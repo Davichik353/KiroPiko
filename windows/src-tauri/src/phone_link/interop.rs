@@ -12,9 +12,12 @@
 //   repair <token>           pair again with a new token (phones are kicked)
 //   chat on|off              the (fake) chat switch; phones learn of it when they connect
 //   details on|off           the "session details" switch, same
+//   launch on|off            the "start Claude Code sessions" switch, same
+//   projects                 publish two sample projects (full paths; only their folder names leave)
 //   quit
 //
 //   DECISION allow|deny <id> printed when a phone's decision is applied
+//   LAUNCH <folder> <prompt> printed when a phone's request reaches the launcher (no terminal is opened here)
 
 use std::io::BufRead;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,7 +25,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::chat::{BoxFuture, ChatBackend, ChatConfig, ChatFail, ChatLink, ModelOption};
-use super::hub::{ApprovalIn, DiffIn, FileIn, Host, Hub, PlanIn, ServiceIn, ServiceItemIn, SessionIn, UsageIn, WindowIn};
+use super::hub::{ApprovalIn, DiffIn, FileIn, Host, Hub, PlanIn, RecapIn, ServiceIn, ServiceItemIn, SessionIn, UsageIn, WindowIn};
 use super::server::Features;
 use super::pairing::{self, tests::MemStore};
 use super::server;
@@ -37,15 +40,27 @@ impl Host for Printing {
     fn decide(&self, request_id: &str, allow: bool) {
         println!("DECISION {} {request_id}", if allow { "allow" } else { "deny" });
     }
+
+    fn launch(&self, folder: &str, prompt: &str, agent: &str) -> bool {
+        // Where the app would call the island's launcher. The Kotlin test reads the folder the computer chose and the words.
+        println!("LAUNCH {folder} {prompt}");
+        println!("LAUNCHAGENT {agent}");
+        true
+    }
 }
 
 struct Switches {
     details: AtomicBool,
     diffs: AtomicBool,
     usage: AtomicBool,
+    recap: AtomicBool,
+    launch: AtomicBool,
     services: std::sync::Mutex<Vec<String>>,
 }
 impl Features for Switches {
+    fn launch(&self) -> bool {
+        self.launch.load(Ordering::SeqCst)
+    }
     fn details(&self) -> bool {
         self.details.load(Ordering::SeqCst)
     }
@@ -54,6 +69,9 @@ impl Features for Switches {
     }
     fn usage(&self) -> bool {
         self.usage.load(Ordering::SeqCst)
+    }
+    fn recap(&self) -> bool {
+        self.recap.load(Ordering::SeqCst)
     }
     fn services(&self) -> Vec<String> {
         self.services.lock().unwrap().clone()
@@ -119,7 +137,7 @@ fn interop_server() {
         let token = std::env::var("COUCOU_INTEROP_TOKEN").unwrap_or_else(|_| "interop-token-0123456789abcdef".into());
         let hub = Hub::new(Arc::new(Printing));
         let fake = Arc::new(FakeChat { on: AtomicBool::new(false) });
-        let switches = Arc::new(Switches { details: AtomicBool::new(false), diffs: AtomicBool::new(false), usage: AtomicBool::new(false), services: std::sync::Mutex::new(Vec::new()) });
+        let switches = Arc::new(Switches { details: AtomicBool::new(false), diffs: AtomicBool::new(false), usage: AtomicBool::new(false), recap: AtomicBool::new(false), launch: AtomicBool::new(false), services: std::sync::Mutex::new(Vec::new()) });
         let shared = server::Shared::with_features(
             hub.clone(), token.clone(), "Rust desktop".into(), Some(ChatLink::new(fake.clone())), switches.clone(),
         );
@@ -185,6 +203,22 @@ fn interop_server() {
                     claude: Some(PlanIn { five_hour: Some(WindowIn { used_pct: pct.parse().unwrap_or(0.0), resets_at: 1_900_000_000_000 }), plan_type: Some("max".into()), ..PlanIn::default() }),
                     codex: None,
                 }),
+                (Some("recap"), Some(state), _) => switches.recap.store(state == "on", Ordering::SeqCst),
+                // `recapweek 2026-10-05` publishes a sample week (12 sessions...) whose project is a full path, to prove only the folder name leaves.
+                (Some("recapweek"), Some(week), _) => hub.publish_recap(RecapIn {
+                    week: week.into(),
+                    minutes: 340.0,
+                    sessions: 12.0,
+                    files: 40.0,
+                    lines_added: 900.0,
+                    lines_removed: 210.0,
+                    commands: 55.0,
+                    allowed: 20.0,
+                    denied: 3.0,
+                    top_agent: Some("Claude Code".into()),
+                    top_project: Some("/home/someone/private/coucou".into()),
+                }),
+                (Some("recapnone"), _, _) => hub.publish_recap(RecapIn::default()),
                 (Some("diffs"), Some(state), _) => switches.diffs.store(state == "on", Ordering::SeqCst),
                 (Some("diff"), Some(conn), Some(lines)) => {
                     // `lines` is how many sample lines to send (to try the limits and the parts).
@@ -194,6 +228,8 @@ fn interop_server() {
                 }
                 (Some("outfit"), Some(value), _) => hub.publish_outfit(value),
                 (Some("details"), Some(state), _) => switches.details.store(state == "on", Ordering::SeqCst),
+                (Some("launch"), Some(state), _) => switches.launch.store(state == "on", Ordering::SeqCst),
+                (Some("projects"), _, _) => hub.publish_projects(vec!["/home/someone/private/coucou".into(), "/home/someone/private/site".into()]),
                 (Some("quit"), _, _) => break,
                 _ => println!("? {line}"),
             }

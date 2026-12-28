@@ -38,6 +38,30 @@ data class UserSettings(
     val outfit: String = com.coucou.android.mochi.outfit.Wardrobe.FOLLOW,
     /** Use the relay when the computer is not reachable on this network (only matters when the pairing includes one). */
     val useRelay: Boolean = true,
+    /** Do not light the screen when a request arrives on a sleeping phone (the notification is still posted). Off = today's behaviour. */
+    val keepScreenOff: Boolean = false,
+    /** How a request buzzes the phone; the standard pattern is today's. */
+    val vibration: VibrationChoice = VibrationChoice.STANDARD,
+    /** Reduce motion: follow the system (default), always, or never. */
+    val motion: MotionChoice = MotionChoice.SYSTEM,
+    /** Light, dark or the phone's own. */
+    val theme: ThemeChoice = ThemeChoice.SYSTEM,
+    /** Use the phone's own colours (Material You, Android 12 and later) for the surfaces and text. Off by default. */
+    val dynamicColour: Boolean = false,
+    /** The imported theme file, as its JSON text (see [CustomTheme]); empty when there is none. Used when [theme] is CUSTOM. */
+    val customTheme: String = "",
+    /** Agents (catalog ids) whose finished / failed / limit notices stay quiet. Requests and questions are never muted. */
+    val mutedAgents: Set<String> = emptySet(),
+    /** Keep the island away while the phone is in Do Not Disturb (the notifications still reach the shade). Off = today's behaviour. */
+    val hideIslandInDnd: Boolean = false,
+    /** Say one short line when an agent needs the user or finishes (see [SpokenAlertPolicy]). Off by default. */
+    val spokenAlerts: Boolean = false,
+    /** Unused since the winter theme lost its switch (it is always on from 23 December to 5 January); kept so an older saved settings file still loads. */
+    val winterTheme: Boolean = true,
+    /** Mochi's room on Home: he naps on the bed, works at the desk, runs to the door. Off by default (it adds a card to Home). */
+    val room: Boolean = false,
+    /** Party time: a short greeting on Christmas and on New Year's Eve and Day. On by default; it never shows on other days or with motion reduced. */
+    val party: Boolean = true,
 ) {
     companion object {
         private const val SOUND = "sound_on"
@@ -48,10 +72,22 @@ data class UserSettings(
         private const val Q_TO = "quiet_to"
         private const val OUTFIT = "outfit_choice"
         private const val RELAY = "use_relay"
+        private const val NO_WAKE = "no_wake_screen"
+        private const val VIBRATION = "vibration_choice"
+        private const val MOTION = "motion_choice"
+        private const val THEME = "theme_choice"
+        private const val DYNAMIC = "dynamic_colour"
+        private const val CUSTOM_THEME = "custom_theme"
+        private const val MUTED = "muted_agents"
+        private const val HIDE_IN_DND = "island_hide_in_dnd"
+        private const val SPOKEN = "spoken_alerts"
+        private const val WINTER = "winter_theme"
+        private const val ROOM = "mochi_room"
+        private const val PARTY = "party_time"
 
         fun load(store: KeyValueStore): UserSettings {
             val d = UserSettings()
-            return UserSettings(
+            val loaded = UserSettings(
                 soundOn = store.getBoolean(SOUND, d.soundOn),
                 volume = com.coucou.android.sound.SoundVolume.clamp(store.getFloat(VOLUME, d.volume)),
                 notifyDone = store.getBoolean(DONE, d.notifyDone),
@@ -62,7 +98,21 @@ data class UserSettings(
                 ),
                 outfit = com.coucou.android.mochi.outfit.Wardrobe.parseLocal(store.getString(OUTFIT, d.outfit)),
                 useRelay = store.getBoolean(RELAY, d.useRelay),
+                keepScreenOff = store.getBoolean(NO_WAKE, d.keepScreenOff),
+                vibration = VibrationChoice.parse(store.getString(VIBRATION, d.vibration.key)),
+                motion = MotionChoice.parse(store.getString(MOTION, d.motion.key)),
+                theme = ThemeChoice.parse(store.getString(THEME, d.theme.key)),
+                dynamicColour = store.getBoolean(DYNAMIC, d.dynamicColour),
+                customTheme = store.getString(CUSTOM_THEME, d.customTheme).takeIf { CustomTheme.parse(it) != null }.orEmpty(),
+                mutedAgents = AgentMute.decode(store.getString(MUTED, "")),
+                hideIslandInDnd = store.getBoolean(HIDE_IN_DND, d.hideIslandInDnd),
+                spokenAlerts = store.getBoolean(SPOKEN, d.spokenAlerts),
+                winterTheme = store.getBoolean(WINTER, d.winterTheme),
+                room = store.getBoolean(ROOM, d.room),
+                party = store.getBoolean(PARTY, d.party),
             )
+            // "Custom" with no usable file behind it (damaged or removed) is the system theme, so Settings shows a choice that is in force.
+            return if (loaded.theme == ThemeChoice.CUSTOM && loaded.customTheme.isEmpty()) loaded.copy(theme = ThemeChoice.SYSTEM) else loaded
         }
 
         fun save(store: KeyValueStore, s: UserSettings) {
@@ -74,6 +124,18 @@ data class UserSettings(
             store.put(Q_TO, QuietHours.wrap(s.quiet.toMin))
             store.put(OUTFIT, com.coucou.android.mochi.outfit.Wardrobe.parseLocal(s.outfit))
             store.put(RELAY, s.useRelay)
+            store.put(NO_WAKE, s.keepScreenOff)
+            store.put(VIBRATION, s.vibration.key)
+            store.put(MOTION, s.motion.key)
+            store.put(THEME, s.theme.key)
+            store.put(DYNAMIC, s.dynamicColour)
+            store.put(CUSTOM_THEME, s.customTheme.takeIf { CustomTheme.parse(it) != null }.orEmpty())
+            store.put(MUTED, AgentMute.encode(s.mutedAgents))
+            store.put(HIDE_IN_DND, s.hideIslandInDnd)
+            store.put(SPOKEN, s.spokenAlerts)
+            store.put(WINTER, s.winterTheme)
+            store.put(ROOM, s.room)
+            store.put(PARTY, s.party)
         }
     }
 }
@@ -94,15 +156,18 @@ object StatusPolicy {
      * - The switch "when an agent finishes or fails" governs finished / failed / rate limited.
      * - Quiet hours silence those too (no sound, no pill) but the notice stays in the shade.
      *   A question is never silenced: like a permission request it needs the user.
+     * - A muted agent ([UserSettings.mutedAgents]) is silent for those too, but never for a question.
      * - Inside Coucou the screen already shows everything: no notification, no pill. The sound stays.
      * - The notification is always posted quietly (shade only): the sound is Mochi's own and the pill
      *   is the on-screen alert, so nothing overlaps or rings twice.
      */
-    fun announce(previous: BotState?, now: BotState, s: UserSettings, minuteOfDay: Int, appInForeground: Boolean): Announce {
+    fun announce(previous: BotState?, now: BotState, s: UserSettings, minuteOfDay: Int, appInForeground: Boolean, pillId: String? = null): Announce {
         if (previous == null || previous == now) return Announce.NONE
         val question = now == BotState.QUESTION
         if (!question && now !in NEWS) return Announce.NONE
         if (!question && !s.notifyDone) return Announce.NONE
+        // An agent the user muted stays quiet when it finishes or fails. A question is never muted: it is waiting for the user.
+        if (!question && pillId != null && pillId in s.mutedAgents) return Announce.NONE
         val quiet = !question && s.quiet.isQuiet(minuteOfDay)
         return Announce(
             sound = s.soundOn && !quiet,

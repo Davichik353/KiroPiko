@@ -1,3 +1,4 @@
+import { loadUserSkins } from "../mochi/skin-loader";
 // The desktop Mochi's own window (mochi.html): draws him, and turns clicks and
 // drags on him into pokes, flights home, the wardrobe and a new spot. Port of
 // DesktopBotView + the mouse half of DesktopMochiController (DesktopMochi.swift).
@@ -24,6 +25,11 @@ import {
 } from "../mochi/desktop-logic";
 
 const ISLAND = "island";
+
+// The user's own skins (<config>/skins), for a skin chosen in the wardrobe: read
+// now and every half minute, so one dropped there later is found too.
+void loadUserSkins();
+window.setInterval(() => void loadUserSkins(), 30_000);
 
 /**
  * Width Mochi is drawn at. The engine's body radius is 0.3 × width, so this
@@ -228,10 +234,15 @@ class DesktopMochi {
       engine.lookX = g.lookX;
       engine.lookY = g.lookY;
     }
-    // Dances while Spotify plays (Linux), by the compact island's rules.
+    // Dances while Spotify plays, by the compact island's rules.
     engine.setDancing(this.snap.dancing && !this.asleep);
     engine.update(dt);
     const dpr = this.dpr();
+    // Dragged onto a monitor of another scale, the bitmap follows the ratio.
+    if (this.canvas.width !== Math.round(PANEL_SIZE * dpr)) {
+      this.canvas.width = Math.round(PANEL_SIZE * dpr);
+      this.canvas.height = Math.round(PANEL_SIZE * dpr);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, SIDE * dpr, 0);
     ctx.clearRect(-SIDE, 0, PANEL_SIZE, PANEL_SIZE);
     ctx.save();

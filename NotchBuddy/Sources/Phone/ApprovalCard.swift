@@ -22,10 +22,10 @@ struct ApprovalCard: View {
             if let sent {
                 HStack(spacing: 12) {
                     if sent == .allow {
-                        // Apple Pay's "Done": the ring, then the check, draw themselves.
-                        DrawnCheckmark(size: 34)
+                        // The check draws itself, without a ring.
+                        DrawnTick(size: 18)
                     } else {
-                        Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.red)
+                        Image(systemName: "xmark").font(.callout.weight(.bold)).foregroundStyle(.red)
                             .symbolEffect(.bounce, value: sent)
                     }
                     Text(sent == .allow ? "Allowed, sent to your Mac" : "Denied, sent to your Mac")
@@ -84,8 +84,16 @@ struct ReviewSheet: View {
     let link: PhoneLink
     let fingerprint: String
     @Environment(\.dismiss) private var dismiss
+    /// Set once the Mac's sessions were fetched again: until then, "already answered" may be wrong.
+    @State private var checked = false
 
     private var session: SessionItem? { link.sessions.first { $0.approvalFingerprint == fingerprint } }
+
+    /// The Mac waits 115 s for an answer, then hands the request back to the agent.
+    private var expired: Bool {
+        guard let since = link.reviewSince else { return false }
+        return Date().timeIntervalSince(since) > 115
+    }
 
     var body: some View {
         NavigationStack {
@@ -105,11 +113,23 @@ struct ReviewSheet: View {
                             }
                         }
                         ApprovalCard(link: link, session: session)
-                    } else {
-                        Text("This request was already answered or has expired.")
-                            .foregroundStyle(.secondary)
+                    } else if !checked {
+                        ProgressView("Checking with your Mac…")
                             .frame(maxWidth: .infinity)
                             .padding(40)
+                    } else {
+                        VStack(spacing: 8) {
+                            Text(expired ? "This request expired." : "Already answered on your Mac.")
+                                .font(.headline)
+                            Text(expired
+                                 ? "Your Mac waits 2 minutes for an answer, then the agent asks again in its own window."
+                                 : "It was answered there (in the terminal or VS Code), or the command went ahead.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(40)
                     }
                 }
                 .padding(16)
@@ -121,74 +141,10 @@ struct ReviewSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .refreshable { await link.refresh() }
-        }
-    }
-}
-
-/// Decisions taken on this iPhone.
-struct HistoryView: View {
-    let link: PhoneLink
-
-    /// Newest day first, each day's decisions newest first.
-    private var days: [(day: Date, logs: [DecisionLog])] {
-        let calendar = Calendar.current
-        let grouped = Dictionary(grouping: link.history) { calendar.startOfDay(for: $0.date) }
-        return grouped.keys.sorted(by: >).map { (day: $0, logs: grouped[$0]!.sorted { $0.date > $1.date }) }
-    }
-
-    var body: some View {
-        List {
-            if link.history.isEmpty {
-                VStack(spacing: 10) {
-                    MochiLive(state: .sleeping).frame(width: 56, height: 56)
-                    Text("No decision yet").font(.headline)
-                    Text("Commands you allow or deny from your iPhone show up here. They stay on this iPhone.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-                .listRowBackground(Color.clear)
-            }
-            ForEach(days, id: \.day) { day in
-                Section(Self.dayTitle(day.day)) {
-                    ForEach(day.logs) { log in row(log) }
-                }
+            .task {
+                await link.refresh()
+                checked = true
             }
         }
-        .navigationTitle("History")
-    }
-
-    private func row(_ log: DecisionLog) -> some View {
-        let pill = PillCatalog.definition(for: log.pillId)
-        return HStack(alignment: .top, spacing: 12) {
-            MochiStill(state: log.decision == .allow ? .finished : .error, bodyHex: pill?.color ?? "#FFFFFF")
-                .padding(3)
-                .frame(width: 34, height: 34)
-                .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 9))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(log.summary)
-                    .font(.callout.monospaced())
-                    .lineLimit(3)
-                HStack(spacing: 6) {
-                    Label(log.decision == .allow ? "Allowed" : "Denied",
-                          systemImage: log.decision == .allow ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(log.decision == .allow ? .green : .red)
-                    Text(pill?.name ?? log.pillId).foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                    Text(log.date, format: .dateTime.hour().minute()).foregroundStyle(.tertiary)
-                }
-                .font(.caption)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-
-    static func dayTitle(_ day: Date) -> String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return "Today" }
-        if calendar.isDateInYesterday(day) { return "Yesterday" }
-        return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
     }
 }

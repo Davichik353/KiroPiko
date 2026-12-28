@@ -1,0 +1,48 @@
+{
+  "about": "What's new, shown once in the island after Coucou updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 14 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
+  "releases": [
+    {
+      "version": "0.5.0",
+      "items": [
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "KiroPiko 0.5",
+            "zh-Hans": "KiroPiko 0.5",
+            "hi": "KiroPiko 0.5",
+            "es": "KiroPiko 0.5",
+            "ar": "KiroPiko 0.5",
+            "fr": "KiroPiko 0.5",
+            "bn": "KiroPiko 0.5",
+            "pt-BR": "KiroPiko 0.5",
+            "ru": "KiroPiko 0.5",
+            "id": "KiroPiko 0.5",
+            "de": "KiroPiko 0.5",
+            "tr": "KiroPiko 0.5",
+            "ko": "KiroPiko 0.5",
+            "ja": "KiroPiko 0.5"
+          },
+          "detail": {
+            "en": "Dictation, meeting notes and memory in one window.",
+            "zh-Hans": "在同一个窗口中使用听写、会议记录和记忆。",
+            "hi": "एक ही विंडो में श्रुतलेख, मीटिंग नोट्स और मेमोरी।",
+            "es": "Dictado, notas de reuniones y memoria en una ventana.",
+            "ar": "الإملاء وملاحظات الاجتماعات والذاكرة في نافذة واحدة.",
+            "fr": "Dictée, notes de réunion et mémoire dans une seule fenêtre.",
+            "bn": "এক উইন্ডোতে ডিক্টেশন, মিটিং নোট এবং মেমরি।",
+            "pt-BR": "Ditado, notas de reunião e memória em uma janela.",
+            "ru": "Диктовка, заметки встреч и память теперь в одном окне.",
+            "id": "Dikte, catatan rapat, dan memori dalam satu jendela.",
+            "de": "Diktat, Besprechungsnotizen und Gedächtnis in einem Fenster.",
+            "tr": "Dikte, toplantı notları ve hafıza tek pencerede.",
+            "ja": "音声入力、会議メモ、メモリをひとつの画面で。",
+            "ko": "받아쓰기, 회의 메모, 기억을 한 창에서.",
+            "it": "Dettatura, note delle riunioni e memoria in una finestra.",
+            "th": "การเขียนตามคำบอก บันทึกการประชุม และหน่วยความจำในหน้าต่างเดียว",
+            "zh-Hant": "在同一個視窗中使用聽寫、會議記錄和記憶。"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -7,7 +7,7 @@
 import { Ease, lerp, type EaseFn } from "../core/anim";
 import { Sound } from "../core/sound";
 import type { BotEmoteName, BotStateName } from "../core/layout";
-import { PUMPKIN_BODY, drawOutfitBehind, drawOutfitFront, makeHead } from "./outfits";
+import { drawOutfitBehind, drawOutfitBody, drawOutfitFront, makeHead, outfitBodyColors, outfitLookRange, stateTintScale } from "./skin-outfits"; // skins + built-ins
 import type { Outfit } from "./wardrobe";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -16,7 +16,7 @@ export type EyeShape =
   | "pill" | "wide" | "dot" | "line" | "flat" | "happy" | "closed"
   | "spiral" | "heart" | "star" | "tired" | "wink" | "cup";
 
-export type BadgeKind = "dots" | "bang" | "question" | "dot";
+export type BadgeKind = "dots" | "bang" | "question" | "dot" | "arrow";
 
 export interface Badge {
   kind: BadgeKind;
@@ -164,6 +164,9 @@ function starPath(x: CanvasRenderingContext2D, ro: number, ri: number) {
 }
 
 const FONT = `system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif`;
+/** The sleeping z's font, drawn at this size and scaled (see `drawParticles`). */
+const Z_FONT_PX = 32;
+const Z_FONT = `700 ${Z_FONT_PX}px ${FONT}`;
 
 // ── Dance (BotEngine.applyDance, macOS) ──────────────────────────────────────
 
@@ -198,6 +201,11 @@ export class BotEngine {
   isMini = false;
   /** Solid body colour for mini bots / integration pills (null = Mochi gradient). */
   bodyColor: RGB | null = null;
+  /**
+   * A new Coucou waits (whats-new/whats-new.ts): while Mochi is idle or asleep
+   * he wears the up-arrow badge. The island turns his body blue alongside.
+   */
+  private updateHint: RGB | null = null;
 
   // Animated state (BotEngine `s`)
   yaw = 0; pitch = 0; roll = 0; tilt = 0; open = 1;
@@ -280,7 +288,7 @@ export class BotEngine {
     this.colT = this.cfg.color;
     if (!this.locks.has("tint")) this.tint = this.cfg.tint;
     if (!this.locks.has("tilt")) this.tgTilt = this.cfg.tilt;
-    this.setBadge(this.cfg.badge);
+    this.setBadge(this.stateBadge());
 
     switch (next) {
       case "finished":
@@ -308,6 +316,25 @@ export class BotEngine {
       default:
         if (prev !== "idle" || next !== "idle") this.blink();
     }
+  }
+
+  /** The update badge (blue arrow) while one waits, else nothing. Asked every frame; cheap. */
+  setUpdateHint(color: RGB | null) {
+    const was = this.updateHint;
+    const same = color === was || (color != null && was != null && color.every((c, i) => c === was[i]));
+    if (same) return;
+    this.updateHint = color;
+    this.setBadge(this.stateBadge());
+  }
+
+  /** Whether the update hint shows now: only over an idle or sleeping Mochi. */
+  get showsUpdateHint(): boolean {
+    return this.updateHint != null && (this.state === "idle" || this.state === "sleeping");
+  }
+
+  private stateBadge(): Badge | null {
+    if (this.showsUpdateHint && this.updateHint) return { kind: "arrow", color: this.updateHint };
+    return this.cfg.badge;
   }
 
   setBadge(b: Badge | null) {
@@ -619,7 +646,7 @@ export class BotEngine {
     }
 
     this.tgYaw = ty;
-    this.tgPitch = tp;
+    this.tgPitch = tp * outfitLookRange(this.outfit);
     this.tgTilt = this.cfg.tilt;
 
     if (n > this.waveStart && n < this.waveUntil) {
@@ -752,12 +779,12 @@ export class BotEngine {
    * Applies the dance bounce and sway around the bottom of the body. Call it on
    * a saved context, before draw(), with the same size (BotEngine.applyDance).
    */
-  applyDance(x: CanvasRenderingContext2D, W: number, H: number) {
+  applyDance(x: CanvasRenderingContext2D, W: number, H: number, intensity = 1) {
     if (this.dancingLevel <= 0.001) return;
     const R = W * 0.3;
     const px = W / 2 + this.ox * R;
     const py = H / 2 + this.particleOverhang / 2 + this.oy * R + R * 0.06 + R * 0.88;
-    const d = danceTransform(now(), this.dancingLevel, R);
+    const d = danceTransform(now(), this.dancingLevel * intensity, R);
     x.translate(px + d.dx, py + d.dy);
     x.rotate(d.rotate);
     x.scale(d.sx, d.sy);
@@ -815,6 +842,7 @@ export class BotEngine {
       x.restore();
     }
 
+    if (head) drawOutfitBody(x, this.outfit, head, outfitState);
     this.drawEyes(x, body, R, rx, ry);
     if (this.morph > 0.05) this.drawMouth(x, body, R);
 
@@ -857,9 +885,9 @@ export class BotEngine {
     return p;
   }
 
-  /** How much of the pumpkin's orange shows on the body (it comes and goes with the outfit). */
+  /** How much of the outfit's body colour shows (the pumpkin's orange, a fruit skin's…); it comes and goes with the outfit. */
   private get pumpkinAlpha(): number {
-    if (this.isMini || this.outfit !== "pumpkin") return 0;
+    if (this.isMini || !outfitBodyColors(this.outfit)) return 0;
     return Math.min(1, this.outfitPresence * 2.5) * (1 - this.morph);
   }
 
@@ -880,8 +908,9 @@ export class BotEngine {
     x.save();
     if (pumpkin > 0.001) {
       const pg = x.createLinearGradient(rx * 0.7, -ry * 0.85, -rx * 0.8, ry * 0.9);
-      pg.addColorStop(0, PUMPKIN_BODY[0]);
-      pg.addColorStop(1, PUMPKIN_BODY[1]);
+      const colors = outfitBodyColors(this.outfit) ?? ["#fff", "#fff"];
+      pg.addColorStop(0, colors[0]);
+      pg.addColorStop(1, colors[1]);
       x.globalAlpha = pumpkin;
       x.fillStyle = pg;
       x.fill(body);
@@ -889,7 +918,7 @@ export class BotEngine {
       x.globalAlpha = this.bodyColor ? pumpkin : 1;
     }
 
-    const effectiveTint = this.tint * (1 - this.morph);
+    const effectiveTint = this.tint * (1 - this.morph) * stateTintScale(this.state, this.outfit);
     if (effectiveTint > 0.01) {
       const tg = x.createLinearGradient(0, ry, 0, -ry);
       tg.addColorStop(0, rgba(this.col, 0.72 * effectiveTint));
@@ -992,10 +1021,11 @@ export class BotEngine {
         x.stroke();
         break;
       case "closed":
-        x.lineWidth = w * 0.36;
+        // asleep: two small arcs about as wide as an open eye, well apart (same as the Mac)
+        x.lineWidth = w * 0.32;
         x.lineCap = "round";
         x.beginPath();
-        x.arc(0, -h * 0.08, w * 0.78, Math.PI * 0.15, Math.PI * 0.85);
+        x.arc(0, h * 0.05, w * 0.5, Math.PI / 9, Math.PI * 8 / 9);
         x.stroke();
         break;
       case "spiral": {
@@ -1211,6 +1241,30 @@ export class BotEngine {
           x.fill();
         }
       }
+    } else if (badge.kind === "arrow") {
+      // The "!" badge's ring and disc, with a white up-arrow: a new Coucou is out.
+      x.fillStyle = "#000";
+      x.beginPath();
+      x.arc(0, 0, R * 0.3, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = col;
+      x.beginPath();
+      x.arc(0, 0, R * 0.23, 0, Math.PI * 2);
+      x.fill();
+      if (!this.isMini) {
+        const a = R * 0.12;
+        x.strokeStyle = "#fff";
+        x.lineWidth = R * 0.055;
+        x.lineCap = "round";
+        x.lineJoin = "round";
+        x.beginPath();
+        x.moveTo(0, a);
+        x.lineTo(0, -a);
+        x.moveTo(-a * 0.8, -a * 0.2);
+        x.lineTo(0, -a);
+        x.lineTo(a * 0.8, -a * 0.2);
+        x.stroke();
+      }
     } else if (badge.kind === "bang" || badge.kind === "question") {
       x.fillStyle = "#000";
       x.beginPath();
@@ -1279,13 +1333,19 @@ export class BotEngine {
           x.quadraticCurveTo(-sz * 0.8, sz * 0.2, 0, -sz);
           x.fill();
           break;
-        case "z":
+        case "z": {
+          // One font size, scaled to the z's: a z grows as it rises, and a new
+          // size at every frame was a new font for WebKitGTK to resolve and
+          // cache, up to 70 ms a frame for one sleeping Mochi (#792).
+          const scale = (sz * 1.9) / Z_FONT_PX;
           x.fillStyle = "rgb(209,219,235)";
-          x.font = `700 ${sz * 1.9}px ${FONT}`;
+          x.font = Z_FONT;
           x.textAlign = "center";
           x.textBaseline = "middle";
+          x.scale(scale, scale);
           x.fillText("z", 0, 0);
           break;
+        }
       }
       x.restore();
     }

@@ -1,5 +1,6 @@
 package com.coucou.android.link
 
+import com.coucou.android.core.PhoneAgent
 import com.coucou.android.mochi.BotState
 import com.coucou.android.mochi.outfit.Wardrobe
 import java.security.MessageDigest
@@ -18,7 +19,7 @@ object Protocol {
     /** One message never exceeds this; a longer line is a protocol error. */
     const val MAX_LINE_BYTES = 64 * 1024
     /** Optional features this app understands; the desktop offers back the ones it has switched on. */
-    val CAPABILITIES = listOf("chat", "details", "answers", "prefs", "diffs", "usage", "services", "relay")
+    val CAPABILITIES = listOf("chat", "details", "answers", "prefs", "diffs", "usage", "recap", "services", "relay", "launch", "launchAgents", "memory")
     const val CAP_CHAT = "chat"
     /** Steps, last line, project folder name and colour of each session. */
     const val CAP_DETAILS = "details"
@@ -30,10 +31,34 @@ object Protocol {
     const val CAP_DIFFS = "diffs"
     /** How much of the Claude and Codex plans is used, and when they reset. */
     const val CAP_USAGE = "usage"
+    /** Last week's numbers (counts and the busiest agent), when the user turned it on on the computer. */
+    const val CAP_RECAP = "recap"
     /** Read-only cards of the services the user ticked on the computer (Stripe, GitHub...). */
     const val CAP_SERVICES = "services"
     /** The computer's relay switch is on: it sends the new access key when the user replaces it (docs/RELAY_LINK.md). */
     const val CAP_RELAY = "relay"
+    /** Starting a Claude Code session on the computer, in one of the projects it lists (its switch must be on). */
+    const val CAP_LAUNCH = "launch"
+    /** With `launch`: the computer can start Codex, Cursor Agent or Antigravity too, and takes an optional `agent` in the `launch` (the iPhone's list). */
+    const val CAP_LAUNCH_AGENTS = "launchAgents"
+    /** Searching the computer's memory from the phone: a few words out, short results back, nothing kept on the phone. */
+    const val CAP_MEMORY = "memory"
+    /** A search is at most this many characters; the computer refuses more, so the phone cuts first. */
+    const val MEMORY_QUERY_MAX = 200
+    const val MAX_MEMORY_ITEMS = 20
+    const val MAX_MEMORY_TITLE = 120
+    const val MAX_MEMORY_SNIPPET = 240
+    const val MAX_MEMORY_META = 40
+    const val MAX_MEMORY_ERROR = 80
+    /** The computer lists at most this many projects. */
+    const val MAX_PROJECTS = 10
+    /** What the computer accepts as the words for a new session; longer is refused there, so it is refused here first. */
+    const val LAUNCH_MAX_TEXT = 4000
+    /** A week has 10 080 minutes; no count of a week is larger than the computer's own caps. */
+    const val RECAP_MAX_MINUTES = 10_080
+    const val RECAP_MAX_SESSIONS = 100_000
+    const val RECAP_MAX_COUNT = 10_000_000
+    const val RECAP_MAX_AGENT_CHARS = 24
     const val MAX_SERVICES = 7
     const val MAX_SERVICE_ITEMS = 3
     const val MAX_SERVICE_TEXT = 80
@@ -67,11 +92,30 @@ data class PlanUsage(
 /** Both plans; null for one the computer does not know. */
 data class UsageSnapshot(val claude: PlanUsage?, val codex: PlanUsage?)
 
+/**
+ * Last completed week as the computer counted it. [week] is the Monday that starts it (`YYYY-MM-DD`). Counts only; [topAgent] is the agent
+ * used most and [project] the top project's folder name (only sent when the user also showed session details). Nothing here is a command, a
+ * file name or a prompt.
+ */
+data class Recap(
+    val week: String, val minutes: Int, val sessions: Int, val files: Int, val linesAdded: Int, val linesRemoved: Int,
+    val commands: Int, val allowed: Int, val denied: Int, val topAgent: String? = null, val project: String? = null,
+)
+
 /** One line of a service card. */
 data class ServiceLine(val label: String, val detail: String)
 
 /** What one service's pill shows: a headline, why, up to three lines. Read-only. */
 data class ServiceCard(val id: String, val title: String, val headline: String, val reason: String?, val items: List<ServiceLine>)
+
+/**
+ * A project the computer offers for a new Claude Code session. [name] is a folder name, never a path; [id] is the computer's own name
+ * for it (it says nothing about the path) and is all the phone ever sends back.
+ */
+data class LaunchProject(val id: String, val name: String)
+
+/** One result of a memory search, every field already cut and cleaned of control characters. */
+data class MemoryItem(val title: String, val snippet: String, val date: String, val source: String)
 
 /** A file an agent changed. [name] is a file name, never a path. */
 data class FileChange(val id: Long, val name: String, val added: Int, val removed: Int, val tooLarge: Boolean = false, val isNew: Boolean = false)
@@ -131,12 +175,20 @@ sealed interface ServerMsg {
     data class Services(val cards: List<ServiceCard>) : ServerMsg
     /** The plan usage; both null means the computer has nothing to say any more. */
     data class Usage(val usage: UsageSnapshot) : ServerMsg
+    /** Last week's recap; null means the computer has nothing to show (or sent something that is not one), so the card goes. */
+    data class RecapMsg(val recap: Recap?) : ServerMsg
     /** One part of a file's diff; [gone]: the computer no longer has it; [truncated]: there were more lines than it sends. */
     data class Diff(
         val pillId: String, val fileId: Long, val name: String, val added: Int, val removed: Int,
         val tooLarge: Boolean, val gone: Boolean, val truncated: Boolean, val part: Int, val parts: Int, val lines: List<DiffRow>,
     ) : ServerMsg
     data object Pong : ServerMsg
+    /** The projects a new session can start in (only with the `launch` capability). */
+    data class Projects(val projects: List<LaunchProject>, val agents: List<String>? = null) : ServerMsg
+    /** The computer's answer to a `launch`: started, or refused with a reason word. */
+    data class LaunchResult(val id: String, val ok: Boolean, val reason: String) : ServerMsg
+    /** The computer's answer to a `memorySearch` (only with the `memory` capability). [error] is an optional short reason. */
+    data class MemoryResults(val id: String, val ok: Boolean, val items: List<MemoryItem>, val error: String? = null) : ServerMsg
     data class ChatModels(val models: List<ChatModel>) : ServerMsg
     /** [text] is appended to the answer being written. */
     data class ChatDelta(val id: String, val text: String) : ServerMsg
@@ -162,6 +214,10 @@ sealed interface ClientMsg {
     data class ChatCancel(val id: String) : ClientMsg
     /** New chat: the computer forgets its side of the conversation and stops a running answer. */
     data object ChatReset : ClientMsg
+    /** Start a Claude Code session in [project] (an id of the computer's list, never a path) with [prompt]. */
+    data class Launch(val id: String, val project: String, val prompt: String, val agent: String? = null) : ClientMsg
+    /** Search the computer's memory for [query] (at most [Protocol.MEMORY_QUERY_MAX] characters; the caller cleans it). */
+    data class MemorySearch(val id: String, val query: String) : ClientMsg
 }
 
 object Wire {
@@ -184,6 +240,12 @@ object Wire {
             is ClientMsg.ChatSend -> o.put("type", "chatSend").put("id", m.id).put("model", m.model).put("text", m.text)
             is ClientMsg.ChatCancel -> o.put("type", "chatCancel").put("id", m.id)
             ClientMsg.ChatReset -> o.put("type", "chatReset")
+            is ClientMsg.MemorySearch -> o.put("type", "memorySearch").put("id", m.id).put("query", m.query.take(Protocol.MEMORY_QUERY_MAX))
+            is ClientMsg.Launch -> {
+                o.put("type", "launch").put("id", m.id).put("project", m.project).put("prompt", m.prompt)
+                // Claude Code is the default: omitted for it, so a computer that knows no `agent` field sees the message it always saw.
+                m.agent?.takeIf { it.isNotEmpty() && it != "claude" }?.let { o.put("agent", it) }
+            }
         }
         return o.toString()
     }
@@ -211,10 +273,17 @@ object Wire {
                 // A value this build does not know is dropped rather than guessed: the phone keeps what it had.
                 "diff" -> diff(o)
                 "services" -> ServerMsg.Services(services(o.getJSONArray("services")))
+                "recap" -> ServerMsg.RecapMsg(recap(o))
                 "usage" -> ServerMsg.Usage(UsageSnapshot(plan(o.optJSONObject("claude")), plan(o.optJSONObject("codex"))))
-                "prefs" -> o.optString("outfit", "").takeIf { it in Wardrobe.SELECTIONS }?.let { ServerMsg.Prefs(it) }
+                "prefs" -> o.optString("outfit", "").takeIf { Wardrobe.isSelection(it) }?.let { ServerMsg.Prefs(it) }
                 "relayAccess" -> o.optString("access", "").takeIf(RelayPairing::isSecret)?.let { ServerMsg.RelayAccess(it) }
                 "pong" -> ServerMsg.Pong
+                "projects" -> ServerMsg.Projects(projects(o.getJSONArray("projects")), if (o.has("agents")) agentIds(o.optJSONArray("agents")) else null)
+                "launchResult" -> ServerMsg.LaunchResult(chatId(o), o.getBoolean("ok"), oneLine(o.optString("reason", ""), 32))
+                "memoryResults" -> ServerMsg.MemoryResults(
+                    chatId(o), o.getBoolean("ok"), memoryItems(o.optJSONArray("items")),
+                    oneLine(o.optString("error", ""), Protocol.MAX_MEMORY_ERROR).ifEmpty { null },
+                )
                 "chatModels" -> ServerMsg.ChatModels(o.getJSONArray("models").objects().mapNotNull(::chatModel))
                 "chatDelta" -> ServerMsg.ChatDelta(chatId(o), o.getString("text"))
                 "chatDone" -> ServerMsg.ChatDone(chatId(o), if (o.has("text")) o.getString("text") else null)
@@ -249,6 +318,38 @@ object Wire {
         "integration_resend", "integration_notion", "integration_calcom",
     )
 
+    /** At most [Protocol.MAX_PROJECTS], each with a well-formed id (once) and a folder name; anything else is dropped. */
+    private fun projects(a: JSONArray): List<LaunchProject> {
+        val out = ArrayList<LaunchProject>()
+        for (i in 0 until a.length()) {
+            if (out.size >= Protocol.MAX_PROJECTS) break
+            val o = a.optJSONObject(i) ?: continue
+            val id = o.optString("id", "")
+            val name = folderName(o.optString("name", "")) ?: continue
+            if (!isChatId(id) || out.any { it.id == id }) continue
+            out.add(LaunchProject(id, name))
+        }
+        return out
+    }
+
+    /** The agent ids of a `projects` message that this app knows (at most one each, in its own order); anything else is dropped. */
+    private fun agentIds(a: JSONArray?): List<String> = PhoneAgent.known(stringList(a)).map { it.id }
+
+    /** At most [Protocol.MAX_MEMORY_ITEMS] results, each field cut and with control characters turned into spaces; items that say nothing are dropped. */
+    private fun memoryItems(a: JSONArray?): List<MemoryItem> {
+        if (a == null) return emptyList()
+        val out = ArrayList<MemoryItem>()
+        for (i in 0 until a.length()) {
+            if (out.size >= Protocol.MAX_MEMORY_ITEMS) break
+            val o = a.optJSONObject(i) ?: continue
+            val title = oneLine(o.optString("title", ""), Protocol.MAX_MEMORY_TITLE)
+            val snippet = oneLine(o.optString("snippet", ""), Protocol.MAX_MEMORY_SNIPPET)
+            if (title.isEmpty() && snippet.isEmpty()) continue
+            out.add(MemoryItem(title, snippet, oneLine(o.optString("date", ""), Protocol.MAX_MEMORY_META), oneLine(o.optString("source", ""), Protocol.MAX_MEMORY_META)))
+        }
+        return out
+    }
+
     private fun oneLine(s: String, max: Int) = s.filter { !it.isISOControl() }.trim().take(max)
 
     /** Cards of the services this app knows, each cut to size; anything else is skipped. */
@@ -270,6 +371,50 @@ object Wire {
                 oneLine(o.optString("reason", ""), Protocol.MAX_SERVICE_TEXT).ifBlank { null }, items,
             )
         }.take(Protocol.MAX_SERVICES)
+    }
+
+    /** A whole number of [Protocol]'s range, or null when it is missing, fractional, negative or too large (then the whole recap is dropped). */
+    private fun count(o: JSONObject, key: String, max: Int): Int? {
+        if (!o.has(key)) return null
+        val v = o.opt(key)
+        val n = when (v) {
+            is Int -> v.toLong()
+            is Long -> v
+            else -> return null
+        }
+        return if (n in 0..max) n.toInt() else null
+    }
+
+    private fun recapWeek(s: String): Boolean {
+        if (s.length != 10 || s[4] != '-' || s[7] != '-') return false
+        val digits = s.filterIndexed { i, _ -> i != 4 && i != 7 }
+        if (!digits.all { it in '0'..'9' }) return false
+        return s.substring(5, 7).toInt() in 1..12 && s.substring(8, 10).toInt() in 1..31
+    }
+
+    /** The recap, or null if it is empty or breaks a limit the computer keeps (so it cannot be a real one). */
+    private fun recap(o: JSONObject): Recap? {
+        val week = o.optString("week", "")
+        if (!recapWeek(week)) return null
+        val sessions = count(o, "sessions", Protocol.RECAP_MAX_SESSIONS) ?: return null
+        if (sessions == 0) return null
+        val big = Protocol.RECAP_MAX_COUNT
+        val agent = o.optString("topAgent", "").filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '.' || it == '_' }
+            .trim().take(Protocol.RECAP_MAX_AGENT_CHARS).ifBlank { null }
+        val project = o.optString("project", "").let { fileNameOf(it) }?.take(Protocol.MAX_PROJECT_CHARS)
+        return Recap(
+            week = week,
+            minutes = count(o, "minutes", Protocol.RECAP_MAX_MINUTES) ?: return null,
+            sessions = sessions,
+            files = count(o, "files", big) ?: return null,
+            linesAdded = count(o, "added", big) ?: return null,
+            linesRemoved = count(o, "removed", big) ?: return null,
+            commands = count(o, "commands", big) ?: return null,
+            allowed = count(o, "allowed", big) ?: return null,
+            denied = count(o, "denied", big) ?: return null,
+            topAgent = agent,
+            project = project,
+        )
     }
 
     private fun window(o: JSONObject?): PlanWindow? {

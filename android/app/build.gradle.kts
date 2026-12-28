@@ -22,10 +22,10 @@ android {
         applicationId = "com.kiropiko.android"
         minSdk = 30
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.1.5-preview"
-        // English only: libraries' other languages are left out of the app too.
-        resourceConfigurations += listOf("en", "ru")
+        versionCode = 9
+        versionName = "0.2.0-preview"
+        // The app's languages (English and the translations in i18n/translations); the libraries' other languages are left out of the app.
+        resourceConfigurations += listOf("en", "fr", "es", "pt-rBR", "b+zh+Hans", "hi", "bn", "ru", "in", "ar", "tr", "de", "ja", "ko", "b+zh+Hant", "th", "it")
     }
     signingConfigs {
         val keystore = releaseKeystore

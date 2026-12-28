@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import com.coucou.android.core.Spacing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -42,14 +44,14 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
     val view=LocalView.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val engine=remember { MochiEngine({ SystemClock.elapsedRealtimeNanos()/1e6 }) }
-    val worn=model.dress()
+    val worn=model.wear()
     val state=if(preview) BotState.IDLE else model.sessions.firstOrNull()?.state ?: BotState.IDLE
     var visible by remember { mutableStateOf(false) }
     var clock by remember { mutableDoubleStateOf(0.0) }
     var still by remember { mutableStateOf(true) }
     var tapped by remember { mutableDoubleStateOf(-100.0) }
     val quiet=model.settings.quiet
-    LaunchedEffect(worn,state) { KiroPainter.load(context);engine.setOutfit(worn,animated=false);engine.setState(state,force=true) }
+    LaunchedEffect(worn.outfit,worn.skin?.id,state) { KiroPainter.load(context);engine.setWorn(worn.outfit, worn.skin, animated=false);engine.setState(state,force=true) }
     LaunchedEffect(lifecycle,visible,quiet) {
         if(!visible)return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -77,7 +79,7 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
             Text(if(still) CoreLanguage.text("A quiet moment together.","Тихо посижу рядом.")
                 else if(clock-tapped<3) CoreLanguage.text("Hi! I'm here.","Привет! Я рядом.")
                 else CoreLanguage.text("Tap Kiro to say hello.","Нажми на Киро, чтобы поздороваться."),style=TypeScale.SECONDARY.style(t.textDim.c()))
-            Canvas(Modifier.fillMaxWidth().height(208.dp)
+            Canvas(Modifier.fillMaxWidth().heightIn(min = Spacing.MIN_TOUCH.dp).height(208.dp)
                 .onGloballyPositioned { val r=it.boundsInWindow();visible=r.bottom>0 && r.top<view.height && r.height>0 }
                 .clickable(role=Role.Button,onClickLabel=CoreLanguage.text("Say hello to Kiro","Поздороваться с Киро")){tapped=clock}) {
                 val tick=if(still)0.0 else clock
@@ -90,11 +92,11 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
                 val jump=if(!still && clock-tapped<.65) sin((clock-tapped)/.65*PI).toFloat()*14.dp.toPx() else 0f
                 val y=size.height-avatar-46.dp.toPx()-jump
                 val floor=size.height-46.dp.toPx()-avatar*.06f
-                drawLine(Color(0xffb7a2d0).copy(alpha=.13f),Offset(8.dp.toPx(),floor),Offset(size.width-8.dp.toPx(),floor),1.dp.toPx())
+                drawLine(t.textDim.c().copy(alpha=.13f),Offset(8.dp.toPx(),floor),Offset(size.width-8.dp.toPx(),floor),1.dp.toPx())
                 for(i in 0..4) {
                     val dotX=(((tick*(.028+i*.003)+i*.19)%1)*size.width).toFloat()
                     val dotY=(12+i%3*17).dp.toPx()
-                    drawCircle(Color(0xfff4b38a).copy(alpha=.22f),1.3.dp.toPx(),Offset(dotX,dotY))
+                    drawCircle(t.primaryButton.c().copy(alpha=.22f),1.3.dp.toPx(),Offset(dotX,dotY))
                 }
                 inset(left=x,top=y,right=size.width-x-avatar,bottom=size.height-y-avatar) {
                     withTransform({if(active && frame.left)scale(-1f,1f,Offset(size.width/2,size.height/2))}) {
@@ -102,13 +104,12 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
                     }
                 }
                 if(active && frame.football) {
-                    val phase=frame.time%3;val travel=if(phase<.55)0.0 else if(phase<1.35)(phase-.55)/.8 else 1-(phase-1.35)/1.65
-                    val ballX=(x+avatar*.79f+travel*avatar*.15f).toFloat()
-                    val lift=if(phase in .55..1.35)sin((phase-.55)/.8*PI).toFloat()*avatar*.15f else 0f
-                    val center=Offset(ballX,y+avatar*.86f-lift)
-                    drawCircle(Color(0xfff7f0e8),avatar*.045f,center);drawCircle(Color(0xff30283d),avatar*.018f,center)
+                    val (ballX, ballY) = KiroPlay.ball(frame.time)
+                    val center = Offset(x + avatar * ballX, floor + avatar * (ballY - .94f))
+                    drawCircle(t.text.c(), avatar * .045f, center)
+                    drawCircle(t.panel.c(), avatar * .018f, center)
                 }
-                val colors=listOf(0xffb7a2d0,0xfff4b38a,0xffed9ba7,0xfff4d3a2,0xff9681ad)
+                val colors = listOf(t.textDim, t.primaryButton, t.danger, t.text, t.textFaint)
                 for(i in 0..4) {
                     val cell=size.width/5f
                     val w=minOf(28.dp.toPx(),cell*.58f);val h=w*.8f
@@ -128,7 +129,7 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
                     val step=if(walking) kotlin.math.abs(sin(phase)).toFloat() else 0f
                     val floorY=size.height-5.dp.toPx()
                     val py=floorY-3.dp.toPx()-step*1.5.dp.toPx()
-                    val ink=Color(0xff221c2b)
+                    val ink = t.bg.c()
                     for(foot in 0..1) {
                         val lift=if(walking)kotlin.math.max(0.0,sin(phase+foot*PI)).toFloat()*3.dp.toPx() else 0f
                         drawRoundRect(Color(colors[i]).copy(alpha=.85f),Offset(px+w*(.16f+foot*.48f),floorY-lift),Size(w*.22f,3.dp.toPx()),CornerRadius(1.5.dp.toPx()))

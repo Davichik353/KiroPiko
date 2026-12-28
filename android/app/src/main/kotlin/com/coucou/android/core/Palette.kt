@@ -4,7 +4,7 @@ import kotlin.math.pow
 
 /**
  * The app's colours as plain 0xAARRGGBB numbers, so a test can check that text stays readable on
- * its background (Theme.kt turns them into Compose colours). The app is dark only.
+ * its background (Theme.kt turns them into Compose colours). There is a dark and a light set.
  */
 data class Palette(
     val background: Long, val card: Long, val line: Long,
@@ -14,6 +14,12 @@ data class Palette(
         val DARK = Palette(
             background = 0xFF100F16, card = 0xFF1B1824, line = 0xFF40364D,
             text = 0xFFF7F0E8, textDim = 0xFFB6AABD, accent = 0xFFF4B38A, onAccent = 0xFF100F16, error = 0xFFFF8A80,
+        )
+
+        /** The light set: the same roles on a pale page. */
+        val LIGHT = Palette(
+            background = 0xFFF4F5F7, card = 0xFFFFFFFF, line = 0xFFD8DBE0,
+            text = 0xFF14161A, textDim = 0xFF575D67, accent = 0xFF1A5FD0, onAccent = 0xFFFFFFFF, error = 0xFFB3261E,
         )
 
         private fun lin(c: Int): Double {

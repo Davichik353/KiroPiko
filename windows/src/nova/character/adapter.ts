@@ -3,6 +3,7 @@ import { drawServiceSprite, spriteIndex } from "./sprites";
 import { drawPlayingAvatar } from "./play-avatar";
 import { drawAvatar, drawHead } from "./avatar";
 import { State } from "../../core/state";
+import { fittedScale } from "./rig";
 import { interactionMode } from "./state";
 import { drawFootball, playMotion, type PlayActivity } from "./play";
 
@@ -22,28 +23,29 @@ export class NovaCharacter extends BotEngine {
   private readonly motionPreference = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   private get reducedMotion(): boolean { return this.motionPreference?.matches ?? false; }
   override applyDance(ctx: CanvasRenderingContext2D, width: number, height: number) {
-    if (!this.reducedMotion) super.applyDance(ctx, width, height);
+    // The capsule also tips towards the cursor. Reserve room for tall ears on the upbeat.
+    if (!this.reducedMotion) super.applyDance(ctx, width, height, this.peeking ? .4 : 1);
   }
-  /** Visible idle companions keep breathing and blinking; hidden panels still park their loop. */
+  /** Visible idle companions keep breathing; hidden panels still park their loop. */
   override get busy(): boolean {
     const reduced = this.reducedMotion;
-    return !reduced && (super.busy || this.state === "idle");
+    return !reduced && (!!this.activity || super.busy || this.state === "idle");
   }
   override draw(ctx: CanvasRenderingContext2D, width: number, height: number) {
     const rawScale = State.settings.novaCharacterScale;
     const scale = Number.isFinite(rawScale) ? Math.max(.7, Math.min(1.1, rawScale)) : 1;
     ctx.save();
-    if (!this.isMini && !this.peeking) {
+    const fit = this.isMini || this.peeking ? 1 : fittedScale(scale, this.outfit, width, height);
+    if (fit !== 1) {
       ctx.translate(width / 2, height * .9);
-      ctx.scale(scale, scale);
+      ctx.scale(fit, fit);
       ctx.translate(-width / 2, -height * .9);
     }
     const eye = this.eyeOverride;
     const reaction = !State.novaQuietActive && performance.now() < State.novaReactionUntil ? State.novaReaction : null;
     const emote = reaction ?? this.permanentEmote ?? (eye === "happy" ? "happy" : eye === "heart" ? "love" : eye === "wink" ? "wink" : eye === "line" ? "annoyed" : eye === "star" ? "proud" : eye === "dot" ? "surprised" : eye === "tired" ? "yawn" : null);
     const mode = interactionMode(State.novaListening, this.state === "thinking", State.novaSpeaking);
-    const waiting = !this.activity && ["thinking", "working", "searching"].includes(this.state) && !emote;
-    const index = this.activity === "football" ? 2 : mode === "listening" ? 6 : waiting ? 0 : mode === "speaking" ? 1 : spriteIndex(this.state, emote, this.waveUntil > performance.now() / 1000);
+    const index = this.activity === "football" ? 2 : mode === "listening" ? 6 : mode === "speaking" ? 1 : spriteIndex(this.state, emote, this.waveUntil > performance.now() / 1000);
     if (this.peeking) {
       // Spring-smoothed yaw/pitch follow the cursor without moving out of the capsule.
       const yaw = this.reducedMotion ? 0 : this.yaw;
@@ -75,7 +77,7 @@ export class NovaCharacter extends BotEngine {
     if (!serviceDrawn && !playDrawn) drawAvatar(ctx, index, this.isMini ? "none" : this.outfit, width, height, this.peeking,
       this.activity && !reduced ? playMotion(this.activity, playTime) : undefined);
     ctx.restore();
-    if (this.activity === "football") drawFootball(ctx, width, height, playTime);
+    if (this.activity === "football") drawFootball(ctx, width, height, playTime, fit);
     ctx.restore();
   }
 }

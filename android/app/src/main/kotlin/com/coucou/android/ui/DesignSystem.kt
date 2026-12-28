@@ -33,10 +33,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.coucou.android.core.IslandSurface
-import com.coucou.android.core.MotionSpec
+import com.coucou.android.core.MotionPolicy
+import com.coucou.android.core.MotionState
 import com.coucou.android.core.Radii
 import com.coucou.android.core.Spacing
 import com.coucou.android.core.Tokens
@@ -54,11 +55,14 @@ fun tokens(): Tokens = LocalTokens.current
 
 internal fun Long.c() = Color(this)
 
-/** True when the user turned animations off (Android's "Remove animations"): springs and slides become plain fades or jumps. */
+/**
+ * True when motion is reduced: Android's "Remove animations" (unless the user chose otherwise in Settings > Reduce motion), or the
+ * Settings choice to always reduce it. Springs and slides become plain fades or jumps, and Mochi stops his idle animations.
+ */
 @Composable
 fun reducedMotion(): Boolean {
     val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
-    return MotionSpec.isReduced(android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f))
+    return MotionPolicy.reduced(MotionState.choice, android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f))
 }
 
 /** A step of the type scale as a Compose style. */
@@ -92,14 +96,15 @@ internal fun DrawScope.drawWash(color: Color, alpha: Float) {
     )
 }
 
-/** The hero panel at the top of Home: black, hanging from the screen's top edge. */
+/** The Home panel follows the selected theme. */
 @Composable
 fun HeroPanel(modifier: Modifier = Modifier, wash: Color? = null, content: @Composable ColumnScope.() -> Unit) {
+    val t = tokens()
     val shape = RoundedCornerShape(bottomStart = Radii.HERO_BOTTOM.dp, bottomEnd = Radii.HERO_BOTTOM.dp)
     Column(
-        modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(IslandSurface.HERO.c(),tokens().bg.c())))
-            .border(1.dp, tokens().line.c().copy(alpha=.6f), shape)
-            .then(if (wash != null) Modifier.drawBehind { drawWash(wash, 0.18f) } else Modifier),
+        modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(t.hero.c(), t.bg.c())))
+            .border(1.dp, t.heroLine.c(), shape)
+            .then(if (wash != null) Modifier.drawBehind { drawWash(wash, t.washAlpha.toFloat()) } else Modifier),
         content = content,
     )
 }
@@ -109,28 +114,29 @@ enum class PillKind { PRIMARY, SECONDARY, DANGER }
 /**
  * The PC's buttons: one white (dark theme) pill for the main action, grey pills for the rest, and a
  * grey pill with a red label for what is destructive. 48 dp high, whatever the font size.
+ * [sidePadding]: 22 dp by default; a narrow pill sharing a row with others (a choice row) passes less, so its label isn't cut.
  */
 @Composable
 fun PillButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: PillKind = PillKind.SECONDARY,
-    enabled: Boolean = true, onDark: Boolean = false, icon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true, onDark: Boolean = false, icon: (@Composable () -> Unit)? = null, sidePadding: Dp = 22.dp,
 ) {
     val t = tokens()
-    // [onDark]: on the always-black hero panel and island, whatever the theme.
+    // [onDark]: on a hero surface (the hero panel, a sheet, the island): the tokens in force there, dark on the island whatever the theme.
     val bg = when {
-        onDark -> if (kind == PillKind.PRIMARY) IslandSurface.TEXT else IslandSurface.BUTTON
+        onDark -> if (kind == PillKind.PRIMARY) t.heroPrimary else t.heroButton
         kind == PillKind.PRIMARY -> t.primaryButton
         else -> t.secondaryButton
     }
     val fg = when {
         kind == PillKind.DANGER -> t.danger
-        onDark -> if (kind == PillKind.PRIMARY) IslandSurface.ON_PRIMARY else IslandSurface.TEXT
+        onDark -> if (kind == PillKind.PRIMARY) t.heroOnPrimary else t.heroText
         kind == PillKind.PRIMARY -> t.onPrimaryButton
         else -> t.text
     }
     Row(
         modifier.alpha(if (enabled) 1f else 0.4f).heightIn(min = Spacing.MIN_TOUCH.dp).clip(CircleShape).background(bg.c())
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 22.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = sidePadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

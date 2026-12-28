@@ -11,7 +11,7 @@ import { DEFAULT_SETTINGS } from "../src/core/state.ts";
 const settings = (over = {}) => ({ ...DEFAULT_SETTINGS, ...over });
 
 test("the provider ids and credential names include Groq", () => {
-  assert.deepEqual(PROVIDERS.map((p) => p.id), ["anthropic", "google", "openai", "openrouter", "groq", "ollama", "lmstudio", "custom"]);
+  assert.deepEqual(PROVIDERS.map((p) => p.id), ["anthropic", "google", "openai", "openrouter", "groq", "ollama", "lmstudio", "custom", "cursor", "copilot"]);
   assert.equal(providerDef("google").key, "google-api-key");
   assert.equal(providerDef("openai").key, "openai-api-key");
   assert.equal(providerDef("openrouter").key, "openrouter-api-key");
@@ -40,6 +40,13 @@ test("model servers show in the picker once connected, or while in use", () => {
   assert.deepEqual(ids(settings()), ["anthropic", "google", "openai", "openrouter", "groq"]);
   assert.deepEqual(ids(settings({ ollamaUrl: "http://127.0.0.1:11434" })), ["anthropic", "google", "openai", "openrouter", "groq", "ollama"]);
   assert.deepEqual(ids(settings({ chatProvider: "custom" })), ["anthropic", "google", "openai", "openrouter", "groq", "custom"]);
+});
+
+test("Cursor and Copilot show once their subscription is on, or while in use", () => {
+  const ids = (s, on) => visibleProviders(s, on).map((p) => p.id);
+  assert.deepEqual(ids(settings(), new Set(["cursor"])), ["anthropic", "google", "openai", "openrouter", "groq", "cursor"]);
+  assert.deepEqual(ids(settings({ chatSubscriptions: { copilot: true } })), ["anthropic", "google", "openai", "openrouter", "groq", "copilot"]);
+  assert.deepEqual(ids(settings({ chatProvider: "copilot" })), ["anthropic", "google", "openai", "openrouter", "groq", "copilot"]);
 });
 
 test("the saved model is kept when offered, else a sensible one is picked", () => {
