@@ -70,9 +70,11 @@ object KiroPainter {
         }
         val index = frame(e.state, face)
         val layout = rig ?: return
+        val outfit = if (e.isMini) "none" else e.skin?.let { "skin:${it.id}" } ?: e.outfit.id
+        val fitted = layout.pieces.has(outfit)
         fun skinLayer(canvas: androidx.compose.ui.graphics.Canvas, pose: KiroPose, p: KiroPlacement, layer: Layer) {
             val skin = e.skin ?: return
-            if (e.isMini) return
+            if (e.isMini || fitted) return
             val head = makeHead(p.eyeSpan * 1.25)
             val state = OutfitState(e.outfitPresence, e.morph)
             canvas.save()
@@ -84,11 +86,10 @@ object KiroPainter {
             drawSkin(ctx, skin, head, state, layer)
             canvas.restore()
         }
-        val outfit = if (e.isMini) "none" else e.outfit.id
         if(play != null && !bust) {
             val costume=layout.costumeWalkOutfits.indexOf(outfit)
             val phase=play.time%3
-            val frame=if(play.football) when {phase<.3->0;phase<.55->1;phase<.85->2;else->3}
+            val frame=if(play.football) when {phase<.3->0;phase<.55->1;phase<.85->2;phase<2.2->3;else->0}
                 else ((play.time%.9)/.225).toInt().coerceIn(0,3)
             val pose=if(costume>=0)(if(play.football)layout.costumeFootball else layout.costumeWalk)[costume*4+frame]
                 else (if(play.football)layout.football else layout.walk)[frame+if(outfit=="witchHat")4 else 0]
@@ -98,11 +99,12 @@ object KiroPainter {
                 drawIntoCanvas { canvas ->
                     val c=canvas.nativeCanvas;c.save();if(play.football)c.translate(-size.width*.08f,0f)
                     val wearAccessories=costume<0 && outfit!="witchHat"
-                    if(wearAccessories)accessories(c,outfit,pose,p,"behind")
+                    val profile = !play.football || frame != 3
+                    if(wearAccessories)accessories(c,outfit,pose,p,"behind",profile)
                     skinLayer(canvas, pose, p, Layer.BEHIND)
                     val r=pose.rect
                     c.drawBitmap(bitmap,Rect(r[0].toInt(),r[1].toInt(),(r[0]+r[2]).toInt(),(r[1]+r[3]).toInt()),RectF(p.x,p.y,p.x+p.width,p.y+p.height),paint)
-                    if(wearAccessories)accessories(c,outfit,pose,p,"front",!play.football)
+                    if(wearAccessories)accessories(c,outfit,pose,p,"front",profile)
                     skinLayer(canvas, pose, p, Layer.FRONT)
                     c.restore()
                 }
@@ -125,7 +127,7 @@ object KiroPainter {
             val breath = if(play == null) (sin(nowSec * 1.65) * .006).toFloat() else 0f
             c.scale(1f, 1f + breath)
             c.translate(-size.width / 2, -size.height * .8f)
-            if (!useHoliday) accessories(c, outfit, pose, placement, "behind")
+            if (!useHoliday) accessories(c, outfit, pose, placement, "behind", bust = bust)
             skinLayer(canvas, pose, placement, Layer.BEHIND)
             if(play != null && !bust) {
                 val top=pose.baseline-(pose.baseline-pose.eye[1])*.30f
@@ -148,7 +150,7 @@ object KiroPainter {
                 val left=placement.originX+r[0]*placement.scale; val top=placement.originY+r[1]*placement.scale
                 c.drawBitmap(bitmap, Rect(r[0].toInt(), r[1].toInt(), (r[0]+r[2]).toInt(), (r[1]+r[3]).toInt()), RectF(left, top, left+r[2]*placement.scale, top+r[3]*placement.scale), paint)
             }
-            if (!useHoliday) accessories(c, outfit, pose, placement, "front")
+            if (!useHoliday) accessories(c, outfit, pose, placement, "front", bust = bust)
             skinLayer(canvas, pose, placement, Layer.FRONT)
             c.restore()
         }
@@ -172,13 +174,14 @@ object KiroPainter {
         }
     }
 
-    private fun accessories(c: android.graphics.Canvas, outfit: String, pose: KiroPose, placement: KiroPlacement, layer: String, profile: Boolean = false) {
+    private fun accessories(c: android.graphics.Canvas, outfit: String, pose: KiroPose, placement: KiroPlacement, layer: String, profile: Boolean = false, bust: Boolean = false) {
         val pieces = rig?.pieces?.optJSONArray(outfit) ?: return
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
         for (i in 0 until pieces.length()) {
             val shape = pieces.getJSONObject(i)
             if (shape.getString("layer") != layer) continue
-            if(profile && (outfit=="sunglasses" || outfit=="roundGlasses") && shape.optJSONArray("ellipse")?.getDouble(0)?.let { it<0 }==true)continue
+            if (shape.has("crop") && shape.getString("crop") != (if (bust) "bust" else "full")) continue
+            if (shape.has("view") && shape.getString("view") != (if (profile) "profile" else "straight")) continue
             val neck = shape.getString("anchor") == "neck"
             val anchor = if (neck) pose.neck else pose.eye
             c.save()

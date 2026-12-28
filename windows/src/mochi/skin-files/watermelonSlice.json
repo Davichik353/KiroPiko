@@ -1,6 +1,7 @@
 {
   "id": "watermelonSlice",
   "name": "Watermelon slice",
+  "names": { "ru": "Долька арбуза" },
   "kind": "face",
   "layer": "front",
   "glow": "#FB7185",

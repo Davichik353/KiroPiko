@@ -22,6 +22,8 @@ import { t } from "../../i18n/i18n";
 import { Bridge, emitToWindow, onEvent } from "../../core/bridge";
 import { NovaCharacter as BotEngine } from "../../nova/character/adapter";
 import { hexToRGB } from "../../mochi/engine";
+import { State } from "../../core/state";
+import { parseOutfit, SeasonCache } from "../../mochi/wardrobe";
 import type { BotStateName } from "../../core/layout";
 import {
   EMPTY_SNAPSHOT, ROOM_EVENTS, ROOM_KEYS, ROOM_TOOLS, codedLabel, deploysToday, frames, hiddenTools, hiddenToolsRaw,
@@ -408,8 +410,9 @@ class RoomScene {
   private scale = 0;
   // Mochi, moved frame by frame.
   private engine = new BotEngine();
+  private seasons = new SeasonCache();
   private feet: { x: number; y: number } | null = null;
-  private hop = 0;
+  private readonly reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor() {
     this.mask.src = windowMask;
@@ -496,34 +499,35 @@ class RoomScene {
     ctx.drawImage(sky, SKY.x, SKY.y, SKY.w, SKY.h);
   }
 
-  /** Mochi hops to his spot, then takes its face. */
+  /** Walk towards the active spot, then show the corresponding expression. */
   private stepMochi(ctx: CanvasRenderingContext2D, dt: number, where: Spot, state: BotStateName) {
     const target = FEET[where];
     const here = this.feet ?? { ...target };
     const dx = target.x - here.x, dy = target.y - here.y;
     const distance = Math.hypot(dx, dy);
-    if (distance > 1) {
+    const moving = distance > 1 && !this.reduceMotion.matches;
+    this.engine.activity = moving ? "walk" : null;
+    if (moving) {
       const move = Math.min(distance, 320 * dt);
       here.x += (dx / distance) * move;
       here.y += (dy / distance) * move;
-      this.hop += dt * 12;
       if (this.engine.state !== "idle") this.engine.setState("idle");
     } else {
       here.x = target.x;
       here.y = target.y;
-      this.hop = 0;
       if (this.engine.state !== state) this.engine.setState(state);
     }
     this.feet = here;
+    this.engine.setOutfit(this.seasons.get(parseOutfit(State.settings.mochiOutfit)), false);
     this.engine.update(dt);
     const size = MOCHI_SIZE;
-    const lift = Math.abs(Math.sin(this.hop)) * size * 0.08;
     ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
     ctx.ellipse(here.x, here.y - size * 0.005, size * 0.26, size * 0.045, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
-    ctx.translate(here.x - size / 2, here.y - size * 0.92 - lift);
+    ctx.translate(here.x - size / 2, here.y - size * .94);
+    if (moving && dx < 0) { ctx.translate(size, 0); ctx.scale(-1, 1); }
     this.engine.draw(ctx, size, size);
     ctx.restore();
   }

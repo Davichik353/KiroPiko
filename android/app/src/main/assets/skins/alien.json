@@ -1,6 +1,7 @@
 {
   "id": "alien",
   "name": "Alien",
+  "names": { "ru": "Марсианин" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

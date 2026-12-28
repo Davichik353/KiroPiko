@@ -1,6 +1,7 @@
 {
   "id": "angelWings",
   "name": "Angel wings",
+  "names": { "ru": "Крылья ангела" },
   "kind": "face",
   "layer": "front",
   "_about": "Two white wings behind the body and a golden halo above the head. The wings spread a little as the head turns.",

@@ -1,5 +1,6 @@
 package com.coucou.android.mochi.outfit
 
+import com.coucou.android.core.CoreLanguage
 import com.coucou.android.mochi.skin.Skin
 import com.coucou.android.mochi.skin.SkinCatalog
 import java.time.LocalDate
@@ -99,7 +100,9 @@ object Wardrobe {
     fun allSelections(): List<String> = SELECTIONS + SkinCatalog.selections()
 
     /** The name of a skin value; null for the built-in ones (their names are translated by the screen). */
-    fun skinLabel(selection: String): String? = SkinCatalog.skinFor(selection)?.name
+    fun skinLabel(selection: String): String? = SkinCatalog.skinFor(selection)?.let { skin ->
+        CoreLanguage.text(skin.name, skin.names["ru"] ?: skin.name)
+    }
 
     /** "auto" means the season's outfit; anything else is worn as chosen. */
     fun resolve(selection: String, date: LocalDate): Outfit = if (selection == AUTO) seasonal(date) else outfitOf(selection)

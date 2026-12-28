@@ -379,6 +379,10 @@ export function isSkinSelection(raw: unknown): boolean {
 }
 
 /** The skin behind an outfit value ("skin:<id>"), if there is one right now. */
+export function hasUserSkin(outfit: string): boolean {
+  return outfit.startsWith(SKIN_PREFIX) && user.has(outfit.slice(SKIN_PREFIX.length));
+}
+
 export function skinFor(outfit: string): Skin | undefined {
   if (!outfit.startsWith(SKIN_PREFIX)) return undefined;
   const id = outfit.slice(SKIN_PREFIX.length);

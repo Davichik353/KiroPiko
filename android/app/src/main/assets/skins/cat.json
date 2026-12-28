@@ -1,6 +1,7 @@
 {
   "id": "cat",
   "name": "Cat",
+  "names": { "ru": "Котёнок" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {skinSelections} from "../src/mochi/skins.ts";
 import {OUTFIT_SELECTIONS, resolveOutfit} from '../src/mochi/wardrobe.ts';
 import {loadCharacter, loadExtraCharacters} from '../src/nova/character/sprites.ts';
 import {drawPlayingAvatar} from '../src/nova/character/play-avatar.ts';
@@ -10,7 +11,7 @@ test('every seasonal and explicit outfit draws distinct walk and kick frames wit
   globalThis.Path2D=class {ellipse(){} roundRect(){}};
   try {
     await loadCharacter(); await loadExtraCharacters();
-    for(const selection of OUTFIT_SELECTIONS) for(const activity of ['walk','football']) {
+    for(const selection of [...OUTFIT_SELECTIONS,...skinSelections()]) for(const activity of ['walk','football']) {
       const outfit=resolveOutfit(selection,new Date(2026,9,17));
       const frames=[];
       for(const time of activity==='walk'?[.225,.675]:[0,.6]) {

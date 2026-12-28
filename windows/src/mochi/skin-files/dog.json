@@ -1,6 +1,7 @@
 {
   "id": "dog",
   "name": "Dog",
+  "names": { "ru": "Щенок" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.4,

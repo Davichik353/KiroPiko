@@ -1,6 +1,7 @@
 {
   "id": "bear",
   "name": "Teddy bear",
+  "names": { "ru": "Медвежонок" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.4,

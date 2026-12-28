@@ -1,6 +1,7 @@
 {
   "id": "robot",
   "name": "Robot",
+  "names": { "ru": "Робот" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

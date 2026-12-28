@@ -1,6 +1,7 @@
 {
   "id": "headphones",
   "name": "Headphones",
+  "names": { "ru": "Наушники" },
   "kind": "face",
   "layer": "front",
   "_about": "Over-ear headphones: a band over the head and an ear cup at each side. The cup on the side the head turns away from goes behind the body.",

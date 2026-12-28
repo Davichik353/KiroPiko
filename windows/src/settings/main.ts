@@ -13,7 +13,7 @@ import {
   ISLAND_SHORTCUTS, SHORTCUTS, SHORTCUT_TEXT, activeKeys, displayKeys, duplicates, effective,
   recordPress, type Binding,
 } from "../core/shortcuts";
-import { DEFAULT_SETTINGS, type Settings } from "../core/state";
+import { DEFAULT_SETTINGS, State, type Settings } from "../core/state";
 import { closedIsland } from "../core/closed";
 import type { UpdateStatus } from "../core/update";
 import { SOUND_NAMES } from "../core/sound";
@@ -28,11 +28,11 @@ import { apiLimitsSection } from "./api-limits";
 import { aiSetupSection } from "./ai-setup";
 import { cliAgentsSection } from "./cli-agents";
 import { supportSection } from "./support";
-import { drawWardrobeIcon } from "../mochi/skin-outfits";
+import { drawAvatar } from "../nova/character/avatar";
 import { loadUserSkins } from "../mochi/skin-loader";
 import { isSkinSelection, onSkinsChange, skinLabel, skinSelections } from "../mochi/skins";
 import {
-  OUTFIT_KEYS, OUTFIT_SELECTIONS, WARDROBE_STRINGS, parseOutfit, seasonalOutfit, wardrobeHeader,
+  OUTFIT_KEYS, OUTFIT_SELECTIONS, parseOutfit, seasonalOutfit, wardrobeHeader,
   type OutfitSelection,
 } from "../mochi/wardrobe";
 import { startHub, type PageId } from "../hub/shell";
@@ -63,6 +63,7 @@ let hub: { redraw(): void; current(): PageId } | null = null;
 
 
 async function save() {
+  State.settings = settings;
   await Bridge.saveSettings(settings);
 }
 
@@ -1327,7 +1328,7 @@ function wardrobeSection(): HTMLElement {
       const canvas = h("canvas") as HTMLCanvasElement;
       canvas.width = canvas.height = Math.round(ICON * dpr);
       paintFitted(canvas, dpr, Math.round(3 * dpr), (ctx) => {
-        drawWardrobeIcon(ctx, ICON, sel, season, WARDROBE_STRINGS.autoBadge);
+        drawAvatar(ctx, 0, sel === "auto" ? season : sel, ICON, ICON);
       });
       const button = h("button", { class: "wardrobe-pick", title: nameOf(sel), "aria-label": nameOf(sel) },
         canvas, h("span", { text: nameOf(sel) }));
@@ -1664,6 +1665,8 @@ async function main() {
   }
   setLanguage(resolveLanguage(settings.language, systemLanguages()));
   applyDirection();
+  State.settings = settings;
+  void loadUserSkins();
   hub = await startHub(windowRoot, {
     version,
     flowPages: FLOW_PAGE_RENDERERS,
@@ -1683,6 +1686,7 @@ async function main() {
   void onEvent<Settings>("settings-changed", (s) => {
     const before = `${settings.chatProvider}|${settings.ollamaUrl}|${settings.lmstudioUrl}|${settings.customUrl}`;
     settings = { ...settings, ...s };
+    State.settings = settings;
     shortcutsListener?.settingsChanged();
     generalSync?.();
     for (const redraw of declaredViews) redraw();

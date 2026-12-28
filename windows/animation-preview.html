@@ -1,14 +1,119 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><title>Киро · проверка движения</title>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Примерочная Киро · KiroPiko</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#100d18;color:#fff5eb;font:15px/1.5 'Segoe UI',sans-serif}main{max-width:1000px;margin:24px auto;padding:0 16px}header{display:flex;align-items:center;justify-content:space-between;gap:24px}h1{font-size:24px;margin:0}p{margin:4px 0 18px;color:#ccbdd5}button{font:inherit;color:inherit;border:1px solid #51405f;background:#30253e;padding:8px 20px;border-radius:20px;cursor:pointer}button.on{background:#f4b38a;color:#100d18}#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}article{border:1px solid #51405f;border-radius:20px;background:linear-gradient(140deg,#201a2b,#100d18);text-align:center;padding:8px}canvas{display:block;width:100%;height:150px}h2{font-size:14px;margin:2px 0 4px;font-weight:600}@media(max-width:600px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style><main><header><h1>Киро · все образы</h1><div><button id="walk" class="on">Ходьба</button> <button id="football">Футбол</button></div></header><p>Проверка настоящих кадров: направление, шаги, размер и линия пола.</p><div id="grid"></div></main>
-<script type="module">
-import {loadCharacter,loadExtraCharacters} from '/src/nova/character/sprites.ts';
-import {drawPlayingAvatar} from '/src/nova/character/play-avatar.ts';
-import {drawFootball} from '/src/nova/character/play.ts';
-const outfits=[['none','Обычный'],['partyHat','Праздничный'],['beanie','Шапка'],['crown','Корона'],['sunglasses','Солнечные очки'],['roundGlasses','Круглые очки'],['bow','Бант'],['scarf','Шарф'],['witchHat','Ведьмин образ'],['pumpkin','Тыква'],['santaHat','Новогодний'],['bunnyEars','Ушки кролика']];
-let activity='walk';for(const id of ['walk','football'])document.getElementById(id).onclick=()=>{activity=id;for(const b of document.querySelectorAll('button'))b.classList.toggle('on',b.id===id)};
-const rows=outfits.map(([outfit,label])=>{const el=document.createElement('article'),canvas=document.createElement('canvas'),name=document.createElement('h2');canvas.width=440;canvas.height=300;name.textContent=label;el.append(canvas,name);document.querySelector('#grid').append(el);return {outfit,canvas,ctx:canvas.getContext('2d')}});
-await loadCharacter();await loadExtraCharacters();const start=performance.now();
-function draw(ms){const t=(ms-start)/1000;for(const r of rows){const c=r.ctx;c.clearRect(0,0,440,300);c.save();c.scale(2,2);c.strokeStyle='#51405f';c.beginPath();c.moveTo(12,141);c.lineTo(208,141);c.stroke();const x=50+(activity==='walk'?Math.sin(t*.7)*18:0);c.translate(x,0);if(activity==='walk'&&Math.cos(t*.7)<0){c.translate(120,0);c.scale(-1,1)}drawPlayingAvatar(c,activity,t,120,150,r.outfit);if(activity==='football')drawFootball(c,120,150,t);c.restore()}requestAnimationFrame(draw)}requestAnimationFrame(draw);
-</script></html>
+* { box-sizing:border-box }
+:root { color-scheme:dark; font:15px/1.4 "Segoe UI",system-ui,sans-serif; background:#12131e; color:#faf8ff; --mint:#98f2d2; --line:#393a4f }
+body { margin:0; background:radial-gradient(ellipse at 20% 0,#242039,transparent 62%); min-height:100vh }
+main { max-width:1240px; margin:auto; padding:30px 32px 40px }
+header, .row, .controls, nav, .toolbar { display:flex; align-items:center; gap:10px }
+header,.row,.toolbar { justify-content:space-between }
+header { margin-bottom:24px; gap:18px }
+.brand { font-size:21px; font-weight:850; letter-spacing:-.8px; display:flex; gap:10px; align-items:center }
+.brand svg { width:36px; color:var(--mint) }
+.brand span { color:var(--mint); margin-left:-10px }
+.small { font-size:12px; color:#c1bfd2 }
+h1,h2,p { margin:0 } h1 { font-size:clamp(21px,2.5vw,31px); letter-spacing:-.9px; margin-bottom:3px }
+h2 { font-size:19px; letter-spacing:-.3px }
+.layout { display:grid; grid-template-columns:minmax(360px, 4fr) minmax(410px, 5fr); gap:30px; align-items:start }
+button, input { border:1px solid var(--line); color:inherit; font:inherit; font-weight:550; background:#28293a; padding:10px; border-radius:13px; min-width:0 }
+button { cursor:pointer }
+button:hover { border-color:var(--mint) }
+button:focus-visible,input:focus-visible { outline:3px solid #fecc86; outline-offset:2px }
+button[aria-pressed=true],#play { background:var(--mint); color:#132b29; border-color:transparent }
+#play:hover { background:#c7fbe9 }
+.show { position:sticky; top:18px }
+nav { margin:18px 0 12px; gap:4px; background:#0e0f1c; padding:4px; border-radius:15px }
+nav button { flex:1; font-size:14px; border-color:transparent; background:transparent; padding:9px 2px }
+.stage { border-radius:24px; overflow:hidden; position:relative; background:linear-gradient(#aba8f4,#ffd2bb 72%,#ffdfc8); isolation:isolate }
+.scene { position:absolute; width:100%;height:100%;inset:0; z-index:-1 }
+#hero { display:block; margin:0 auto; width:min(85%,44vh); height:auto }
+.stage .row { padding:16px 18px 0; color:#27243e; gap:5px }
+#counter { font:600 13px ui-monospace,monospace; background:#ffffff59; border-radius:18px; padding:4px 9px }
+.stage footer { height:38px; font-size:13px; text-align:center; font-weight:600; color:#29314b; padding-top:4px }
+.controls { margin-top:14px; gap:8px }
+.controls button { flex:1; font-size:14px }
+.controls svg { vertical-align:-3px; margin-right:4px; width:16px;height:16px; fill:currentColor }
+.track { display:flex;gap:5px; margin:13px 0 2px }
+.track button { padding:8px 0; border:0; background:none; flex:1 }
+.track button:after { content:""; display:block; height:5px; border-radius:3px; background:#424359 }
+.track button[aria-pressed=true]:after, .track button:hover:after { background:var(--mint) }
+#note { min-height:35px; max-width:480px; line-height:1.55 }
+.toolbar { gap:12px; margin-bottom:18px }
+#total { padding-left:6px; font-weight:500; color:var(--mint); font-size:15px; font-variant-numeric:tabular-nums }
+input { width:40%; background:#1e1f30; padding:10px 13px; font-size:14px; font-weight:400 }
+input::placeholder { color:#b7b5cb }
+#grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(99px,1fr)); gap:10px }
+#grid button { display:flex; flex-direction:column; align-items:stretch; padding:5px; background:#222333; border-radius:16px; color:#f1efff; font-size:12px; line-height:1.16; position:relative }
+#grid button[hidden] { display:none }
+#grid span { min-height:36px; display:grid; place-items:center; padding-top:4px; overflow-wrap:anywhere }
+#grid canvas { width:100%; border-radius:11px; display:block; background:#dcd9f6 }
+#grid button:nth-child(4n+2) canvas { background:#f4d4c8 }
+#grid button:nth-child(4n+3) canvas { background:#b5ded9 }
+#grid button:nth-child(4n) canvas { background:#c6d7f4 }
+#grid button[aria-pressed=true] { border-color:var(--mint); box-shadow:0 0 0 1px var(--mint); background:#22403e }
+#grid button[aria-pressed=true]:after { content:"✓"; position:absolute; top:7px; right:7px; background:#154337; color:white; border-radius:50%; width:20px; line-height:20px }
+#empty { padding:18px 0 }
+@media(max-width:900px) {
+ main { padding:20px 16px } .layout { gap:18px; grid-template-columns:1fr 1fr }
+ #grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px } .controls button {font-size:13px; padding:10px 3px}
+}
+@media(max-width:700px) {
+ .layout { display:block } .show { position:static } .collection { margin-top:18px }
+ header { margin-bottom:16px } header .small { max-width:165px;text-align:right }
+ #hero { width:min(75%,33vh) } nav { margin-top:12px } .toolbar { margin-bottom:12px }
+ #grid { grid-template-columns:repeat(auto-fill,minmax(88px,1fr)) } #note:empty { display:none }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor"/><path d="M12 12V28M13 21L24 11M17 18L27 28" stroke="#141627" stroke-width="5" stroke-linecap="round"/><circle fill="#141627" cx="29" cy="12" r="2"/></svg>Kiro<span>Piko</span></div>
+  <div class="small">Примерочная работает без интернета</div>
+</header>
+<div class="layout">
+  <section class="show">
+    <h1>Примерочная Киро</h1>
+    <nav aria-label="Сцена">
+      <button data-mode="body">Эмоции</button><button data-mode="head">Капсула</button>
+      <button data-mode="walk">Ходьба</button><button data-mode="football">Футбол</button>
+    </nav>
+    <div class="stage">
+      <svg class="scene" aria-hidden="true" viewBox="0 0 520 430" preserveAspectRatio="none">
+        <circle cx="393" cy="151" r="77" fill="#fff1c8" opacity=".85"/>
+        <path d="M0 169q15-26 43-20q18-42 66-24q19 6 28 28q48-3 58 16M314 208q17-28 46-23q25-40 66-10q19-3 32 13q40-4 65 20" fill="#fff6ea" opacity=".72"/>
+        <path d="M75 53l4 13 13 4-13 4-4 13-4-13-13-4 13-4zM145 83l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM466 91l3 10 10 3-10 3-3 10-3-10-10-3 10-3z" fill="#fff8f2"/>
+        <path d="M0 234Q70 205 172 265T355 256T520 218V430H0" fill="#a8a3cf"/>
+        <path d="M0 255Q78 239 182 306T381 301T520 261V430H0" fill="#75749f"/>
+        <path d="M0 341Q256 283 520 341V430H0" fill="#d6d0ed"/>
+        <ellipse cx="260" cy="368" rx="178" ry="33" fill="#fff5f1" opacity=".75"/>
+      </svg>
+      <div class="row"><h2 id="name">Загрузка…</h2><span id="counter"></span></div>
+      <canvas id="hero" width="640" height="640" aria-label="Выбранный образ Киро"></canvas>
+      <footer id="frame"></footer>
+    </div>
+    <div class="track" aria-label="Выбор кадра"></div>
+    <div class="controls">
+      <button id="play"></button>
+      <button id="step"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v12l9-6zm10 0h2v12h-2z"/></svg>По кадрам</button>
+      <button id="rotate">Повернуть</button>
+    </div>
+    <p class="small" id="note"></p>
+  </section>
+  <section class="collection">
+    <div class="toolbar">
+      <h2>Гардероб <span id="total"></span></h2>
+      <input type="search" id="find" aria-label="Найти образ" placeholder="Найти образ">
+    </div>
+    <p id="empty" hidden>Совпадений нет. Попробуй другое название.</p>
+    <div id="grid"></div>
+  </section>
+</div>
+</main>
+<script type="module" src="./src/nova/character/gallery.ts"></script>
+</body>
+</html>

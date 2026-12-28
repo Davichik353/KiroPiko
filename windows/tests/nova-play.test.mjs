@@ -39,3 +39,20 @@ test("a visit stays inside the surface and always has a return deadline", () => 
   assert.equal(playFrame(15).activity, "football");
   assert.equal(playFrame(28).done, true);
 });
+
+test("the ball rests on Kiro's ground and stays inside the panel through the entire kick", async () => {
+  const {drawFootball} = await import("../src/nova/character/play.ts");
+  for (const [w,h] of [[28,28],[100,125],[140,100]]) {
+    for (const scale of [.7,1,1.1]) {
+      for (let i=0; i<=300; i++) {
+        let x,y,r;
+        const c=new Proxy({}, { get:(_,key) => key === "translate" ? (a,b)=>{x=a;y=b;}
+          : key === "arc" ? (_a,_b,radius)=>{r=radius;} : ()=>{} });
+        drawFootball(c,w,h,i/100,scale);
+        assert.ok((x+r+.5-w/2)*scale <= w/2);
+        assert.ok(y+r <= h*.94 + 1e-6);
+        if (i===0 || i===300) assert.ok(Math.abs(y+r-h*.94)<1e-6);
+      }
+    }
+  }
+});

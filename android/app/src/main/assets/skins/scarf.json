@@ -1,6 +1,7 @@
 {
   "id": "scarf",
   "name": "Scarf",
+  "names": { "ru": "Полосатый шарф" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

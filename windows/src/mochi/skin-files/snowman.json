@@ -1,6 +1,7 @@
 {
   "id": "snowman",
   "name": "Snowman",
+  "names": { "ru": "Снеговик" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

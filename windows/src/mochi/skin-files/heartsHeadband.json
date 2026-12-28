@@ -1,6 +1,7 @@
 {
   "id": "heartsHeadband",
   "name": "Hearts",
+  "names": { "ru": "Сердечки" },
   "kind": "hat",
   "layer": "front",
   "_about": "From the first wardrobe (commit 16cbd56, drawHeartsHeadband; it was the Valentine's outfit), redrawn as an arc over the head; the hearts sit round it and turn with the head.",

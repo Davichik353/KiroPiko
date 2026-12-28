@@ -1,6 +1,7 @@
 {
   "id": "bowTie",
   "name": "Bow tie",
+  "names": { "ru": "Бабочка" },
   "kind": "face",
   "layer": "front",
   "_about": "A bow tie under the chin; it slides round the body and narrows as the head turns.",

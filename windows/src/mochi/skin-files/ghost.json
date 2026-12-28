@@ -1,6 +1,7 @@
 {
   "id": "ghost",
   "name": "Ghost",
+  "names": { "ru": "Привидение" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

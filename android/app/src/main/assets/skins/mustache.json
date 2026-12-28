@@ -1,6 +1,7 @@
 {
   "id": "mustache",
   "name": "Moustache",
+  "names": { "ru": "Усы" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

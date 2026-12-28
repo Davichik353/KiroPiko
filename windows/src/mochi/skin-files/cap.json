@@ -1,6 +1,7 @@
 {
   "id": "cap",
   "name": "Cap",
+  "names": { "ru": "Кепка" },
   "kind": "hat",
   "layer": "front",
   "_about": "From the first wardrobe (commit 16cbd56, drawCap), redrawn: the dome hugs the head, the seams and the visor turn with it.",

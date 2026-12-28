@@ -1,6 +1,7 @@
 {
   "id": "strawberry",
   "name": "Strawberry",
+  "names": { "ru": "Клубника" },
   "kind": "face",
   "layer": "front",
   "glow": "#F43F5E",

@@ -1,6 +1,7 @@
 {
   "id": "duck",
   "name": "Duckling",
+  "names": { "ru": "Утёнок" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

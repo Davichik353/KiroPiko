@@ -49,7 +49,7 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
     var still by remember { mutableStateOf(true) }
     var tapped by remember { mutableDoubleStateOf(-100.0) }
     val quiet=model.settings.quiet
-    LaunchedEffect(worn,state) { KiroPainter.load(context);engine.setWorn(worn.outfit, worn.skin, animated=false);engine.setState(state,force=true) }
+    LaunchedEffect(worn.outfit,worn.skin?.id,state) { KiroPainter.load(context);engine.setWorn(worn.outfit, worn.skin, animated=false);engine.setState(state,force=true) }
     LaunchedEffect(lifecycle,visible,quiet) {
         if(!visible)return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -102,10 +102,8 @@ fun KiroLiveScene(model: AppModel, preview: Boolean = false) {
                     }
                 }
                 if(active && frame.football) {
-                    val phase=frame.time%3;val travel=if(phase<.55)0.0 else if(phase<1.35)(phase-.55)/.8 else 1-(phase-1.35)/1.65
-                    val ballX=(x+avatar*.79f+travel*avatar*.15f).toFloat()
-                    val lift=if(phase in .55..1.35)sin((phase-.55)/.8*PI).toFloat()*avatar*.15f else 0f
-                    val center=Offset(ballX,y+avatar*.86f-lift)
+                    val (ballX, ballY) = KiroPlay.ball(frame.time)
+                    val center = Offset(x + avatar * ballX, floor + avatar * (ballY - .94f))
                     drawCircle(Color(0xfff7f0e8),avatar*.045f,center);drawCircle(Color(0xff30283d),avatar*.018f,center)
                 }
                 val colors=listOf(0xffb7a2d0,0xfff4b38a,0xffed9ba7,0xfff4d3a2,0xff9681ad)

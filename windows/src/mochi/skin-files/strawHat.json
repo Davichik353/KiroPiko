@@ -1,6 +1,7 @@
 {
   "id": "strawHat",
   "name": "Straw hat",
+  "names": { "ru": "Пляжная шляпа" },
   "kind": "hat",
   "layer": "front",
   "_about": "From the first wardrobe (commit 16cbd56, drawStrawHat), redrawn: a wide brim that curls up at the ends and passes behind and in front of the head, a rounded crown, a ribbon whose knot turns with the head.",

@@ -1,6 +1,7 @@
 {
   "id": "pig",
   "name": "Piglet",
+  "names": { "ru": "Поросёнок" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

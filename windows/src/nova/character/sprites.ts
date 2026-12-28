@@ -56,10 +56,13 @@ export function drawPlaySprite(ctx: CanvasRenderingContext2D, activity: "walk" |
     : (activity === "football" ? KIRO_RIG.football : KIRO_RIG.walk)[frame + (outfit === "witchHat" ? 4 : 0)];
   const p = placePose(pose, width, height, false);
   const accessory = costume < 0 && outfit !== "witchHat";
-  ctx.save();if(activity === "football")ctx.translate(-width*.08,0);
-  if(accessory)drawRigAccessories(ctx,outfit,pose,p,"behind");
+  // The celebration faces the viewer, even though the kick is in profile.
+  const profile = activity === "walk" || frame !== 3;
+  ctx.save();
+  if (activity === "football") ctx.translate(-Math.min(width, height) * .08, 0);
+  if(accessory)drawRigAccessories(ctx,outfit,pose,p,"behind",profile);
   ctx.drawImage(source, ...pose.rect as [number,number,number,number], p.x, p.y, p.w, p.h);
-  if(accessory)drawRigAccessories(ctx,outfit,pose,p,"front",activity === "walk");
+  if(accessory)drawRigAccessories(ctx,outfit,pose,p,"front",profile);
   ctx.restore();
   return true;
 }

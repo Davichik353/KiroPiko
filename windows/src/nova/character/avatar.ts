@@ -8,7 +8,7 @@ export function drawAvatar(ctx: CanvasRenderingContext2D, index: number, outfit:
   const source = characterSource(index, outfit, bust);
   if (!source) return false;
   const p = placePose(source.pose, width, height, bust);
-  if (!source.costume) drawRigAccessories(ctx, outfit, source.pose, p, "behind");
+  if (!source.costume) drawRigAccessories(ctx, outfit, source.pose, p, "behind", false, bust);
   const [x, y, w, h] = source.pose.rect;
   if (legs && !bust) {
     const top = source.pose.baseline - (source.pose.baseline - source.pose.eye[1]) * .30;
@@ -27,18 +27,11 @@ export function drawAvatar(ctx: CanvasRenderingContext2D, index: number, outfit:
   } else for (const [rx,ry,rw,rh] of source.pose.regions ?? [source.pose.rect]) {
     ctx.drawImage(source.image,rx,ry,rw,rh,p.originX+rx*p.scale,p.originY+ry*p.scale,rw*p.scale,rh*p.scale);
   }
-  if (!source.costume) drawRigAccessories(ctx, outfit, source.pose, p, "front");
+  if (!source.costume) drawRigAccessories(ctx, outfit, source.pose, p, "front", false, bust);
   return true;
 }
 
-/** A face-only crop of the existing rig; costumes and expressions stay shared. */
+/** The capsule uses the ledge pose. Keep room for ears and shoulders even on a head turn. */
 export function drawHead(ctx: CanvasRenderingContext2D, index: number, outfit: Outfit, width: number, height: number): boolean {
-  const source = characterSource(index, outfit, true);
-  if (!source) return false;
-  const [x, y, w] = source.pose.rect;
-  const h = Math.max(1, source.pose.neck[1] - y);
-  const scale = Math.min(width / w, height / h) * .94;
-  const dw = w * scale, dh = h * scale;
-  ctx.drawImage(source.image, x, y, w, h, (width - dw) / 2, (height - dh) / 2, dw, dh);
-  return true;
+  return drawAvatar(ctx, index, outfit, width, height, true);
 }

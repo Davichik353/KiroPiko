@@ -1,6 +1,7 @@
 {
   "id": "cape",
   "name": "Cape",
+  "names": { "ru": "Плащ" },
   "kind": "face",
   "layer": "front",
   "_about": "A hero's cape that hangs behind the body and swings the other way when the head turns; a gold clasp and two cords at the neck.",

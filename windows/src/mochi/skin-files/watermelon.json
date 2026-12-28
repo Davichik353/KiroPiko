@@ -1,6 +1,7 @@
 {
   "id": "watermelon",
   "name": "Watermelon",
+  "names": { "ru": "Арбуз" },
   "kind": "face",
   "layer": "front",
   "glow": "#22C55E",

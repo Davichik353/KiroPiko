@@ -1,6 +1,7 @@
 {
   "id": "orange",
   "name": "Orange",
+  "names": { "ru": "Апельсин" },
   "kind": "face",
   "layer": "front",
   "glow": "#FB923C",

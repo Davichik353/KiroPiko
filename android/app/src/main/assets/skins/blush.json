@@ -1,6 +1,7 @@
 {
   "id": "blush",
   "name": "Blush",
+  "names": { "ru": "Румянец" },
   "kind": "face",
   "layer": "front",
   "lookRange": 0.5,

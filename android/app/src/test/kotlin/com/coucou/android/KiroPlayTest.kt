@@ -20,4 +20,15 @@ class KiroPlayTest {
         assertTrue(KiroPlay.frame(12.0).football)
         assertTrue(KiroPlay.frame(24.0).left)
     }
+    @Test fun ballRestsOnTheBaselineAndReturnsToTheBoot() {
+        val start = KiroPlay.ball(0.0)
+        assertEquals(start, KiroPlay.ball(.55))
+        assertEquals(.94f, start.second + .045f, .0001f)
+        assertTrue(KiroPlay.ball(.9).second < start.second)
+        assertEquals(start, KiroPlay.ball(3.0))
+        for (i in 0..3000) {
+            val (x, y) = KiroPlay.ball(i / 1000.0)
+            assertTrue(x in .79f.. .94f && y in .745f.. .895f)
+        }
+    }
 }

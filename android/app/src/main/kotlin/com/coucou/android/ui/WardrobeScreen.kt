@@ -1,6 +1,5 @@
 package com.coucou.android.ui
 
-import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -22,15 +21,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,15 +44,10 @@ import com.coucou.android.core.Radii
 import com.coucou.android.core.Spacing
 import com.coucou.android.core.TypeScale
 import com.coucou.android.mochi.MochiEngine
-import com.coucou.android.mochi.MochiView
-import com.coucou.android.mochi.outfit.ComposeGfx
-import com.coucou.android.mochi.outfit.Ctx2D
 import com.coucou.android.mochi.outfit.Outfit
 import com.coucou.android.mochi.outfit.Wardrobe
-import com.coucou.android.mochi.outfit.drawIconMochi
 import com.coucou.android.mochi.skin.Skin
 import com.coucou.android.mochi.skin.SkinCatalog
-import com.coucou.android.mochi.skin.drawSkinIcon
 import java.time.LocalDate
 
 /** The name of a wardrobe value, in the app's words. */
@@ -95,17 +86,12 @@ fun OutfitIcon(outfit: Outfit, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** A little Mochi wearing a skin (the PC's `drawSkinIcon`: the same picture, drawn from the skin's file). */
+/** Render the same fitted artwork as the live companion. */
 @Composable
 internal fun SkinIcon(skin: Skin, size: Dp, modifier: Modifier = Modifier) {
+    val engine = remember(skin) { MochiEngine({ 0.0 }).apply { setWorn(Outfit.NONE, skin, animated = false) } }
     Canvas(modifier.size(size)) {
-        drawIntoCanvas { c ->
-            c.save()
-            val k = this.size.width / 40f
-            c.scale(k, k)
-            drawSkinIcon(Ctx2D(ComposeGfx(c, Rect(0f, 0f, 40f, 40f))), 40.0, skin)
-            c.restore()
-        }
+        with(com.coucou.android.mochi.KiroPainter) { drawKiro(engine, 0.0) }
     }
 }
 
@@ -134,14 +120,6 @@ private fun NoOutfitIcon(size: Dp) {
 fun WardrobeScreen(model: AppModel, onBack: () -> Unit) {
     val t = tokens()
     val s = model.settings
-    val clock = remember { { SystemClock.elapsedRealtimeNanos() / 1e6 } }
-    val preview = remember { MochiEngine(clock) }
-    val worn = model.wear()
-    val first = remember { androidx.compose.runtime.mutableStateOf(true) }
-    LaunchedEffect(worn.outfit, worn.skin?.id) {
-        preview.setWorn(worn.outfit, worn.skin, animated = !first.value)
-        first.value = false
-    }
     val following = s.outfit == Wardrobe.FOLLOW
     val today = LocalDate.now()
     val seasonal = Wardrobe.seasonal(today)

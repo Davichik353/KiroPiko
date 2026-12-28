@@ -1,6 +1,7 @@
 {
   "id": "kiwi",
   "name": "Kiwi",
+  "names": { "ru": "Киви" },
   "kind": "face",
   "layer": "front",
   "glow": "#84CC16",

@@ -1,6 +1,7 @@
 {
   "id": "topHat",
   "name": "Top hat",
+  "names": { "ru": "Цилиндр" },
   "kind": "hat",
   "layer": "front",
   "_about": "From the first wardrobe (commit 16cbd56, drawTopHat), redrawn: the brim goes behind and in front of the head, the crown rises from it, the buckle and the shine turn with the head.",

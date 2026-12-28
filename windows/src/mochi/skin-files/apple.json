@@ -1,6 +1,7 @@
 {
   "id": "apple",
   "name": "Apple",
+  "names": { "ru": "Яблоко" },
   "kind": "face",
   "layer": "front",
   "glow": "#EF4444",
