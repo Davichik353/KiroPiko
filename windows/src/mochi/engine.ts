@@ -779,12 +779,12 @@ export class BotEngine {
    * Applies the dance bounce and sway around the bottom of the body. Call it on
    * a saved context, before draw(), with the same size (BotEngine.applyDance).
    */
-  applyDance(x: CanvasRenderingContext2D, W: number, H: number) {
+  applyDance(x: CanvasRenderingContext2D, W: number, H: number, intensity = 1) {
     if (this.dancingLevel <= 0.001) return;
     const R = W * 0.3;
     const px = W / 2 + this.ox * R;
     const py = H / 2 + this.particleOverhang / 2 + this.oy * R + R * 0.06 + R * 0.88;
-    const d = danceTransform(now(), this.dancingLevel, R);
+    const d = danceTransform(now(), this.dancingLevel * intensity, R);
     x.translate(px + d.dx, py + d.dy);
     x.rotate(d.rotate);
     x.scale(d.sx, d.sy);

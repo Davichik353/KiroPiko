@@ -39,7 +39,6 @@
         android:localeConfig="@xml/locales_config"
         android:allowBackup="false"
         android:supportsRtl="true"
-        android:localeConfig="@xml/locales_config"
         android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

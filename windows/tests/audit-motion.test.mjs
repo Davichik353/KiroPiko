@@ -31,3 +31,22 @@ test("reduced motion stops inherited dance and the football clock",async()=>{
     assert.equal(bot.busy,false);
   } finally {window.matchMedia=before;}
 });
+
+test("the capsule leaves headroom on the upbeat without weakening the desktop dance", async () => {
+  const {NovaCharacter} = await import("../src/nova/character/adapter.ts");
+  const bot = new NovaCharacter();
+  bot.dancingLevel = 1;
+  const originalTime = globalThis.performance;
+  try {
+    globalThis.performance = {now: () => 30000 / 112};
+    const rotations = [];
+    const ctx = {translate(){}, scale(){}, rotate(angle){rotations.push(angle);}};
+    bot.peeking = true;
+    bot.applyDance(ctx,64,64);
+    bot.peeking = false;
+    bot.applyDance(ctx,64,64);
+    assert.ok(rotations[0] > 0 && rotations[0] < rotations[1] / 2);
+    assert.equal(rotations[1],.1);
+    assert.equal(bot.dancingLevel,1);
+  } finally { globalThis.performance = originalTime; }
+});

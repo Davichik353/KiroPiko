@@ -23,7 +23,8 @@ export class NovaCharacter extends BotEngine {
   private readonly motionPreference = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   private get reducedMotion(): boolean { return this.motionPreference?.matches ?? false; }
   override applyDance(ctx: CanvasRenderingContext2D, width: number, height: number) {
-    if (!this.reducedMotion) super.applyDance(ctx, width, height);
+    // The capsule also tips towards the cursor. Reserve room for tall ears on the upbeat.
+    if (!this.reducedMotion) super.applyDance(ctx, width, height, this.peeking ? .4 : 1);
   }
   /** Visible idle companions keep breathing; hidden panels still park their loop. */
   override get busy(): boolean {
